@@ -86,9 +86,9 @@ def rr_density_phi(phi, sigma, k):
     return np.log(2) * k * x * np.exp(-x)
 
 
-def bi_rr_density(phi, w, sigma1, k1, sigma2, k2, amp):
+def bi_rr_density(phi, w, sigma1, k1, sigma2, k2):
     """Two-component Rosin-Rammler mixture in phi space."""
-    return amp * (w * rr_density_phi(phi, sigma1, k1) +
+    return (w * rr_density_phi(phi, sigma1, k1) +
                   (1 - w) * rr_density_phi(phi, sigma2, k2))
 
 def bi_rr_cdf(phi, w, sigma1, k1, sigma2, k2):

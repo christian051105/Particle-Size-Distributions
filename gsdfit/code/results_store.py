@@ -20,7 +20,7 @@ MODEL_PARAM_COLUMNS = {
     "bi_gaussian": ["rmse (wt.%)","R^2","mu1", "sigma1", "mu2", "sigma2", "p", "BI", "B", "entropy_bits", "entropy_norm",],
     "bi_lb_weibull": ["rmse (wt.%)","R^2","lambda1_mm", "n1", "lambda2_mm", "n2", "q"],
     "bi_power_law": ["rmse (log10N)","rmse (N)","lambda_f", "lambda_c", "Df", "Dc"],
-    "bi_rr_pdf": ["rmse (wt.%)","R^2","w", "sigma_coarse_mm", "n_coarse", "lambda_fine_mm", "k_fine", "amp"],
+    "bi_rr_pdf": ["rmse (wt.%)","R^2","w", "sigma_coarse_mm", "n_coarse", "lambda_fine_mm", "k_fine"],
     "bi_rr_cdf": ["rmse (Cumulative Mass Fraction)", "w", "sigma_coarse_mm", "k_coarse", "sigma_fine_mm", "k_fine"],
 }
 

@@ -211,6 +211,8 @@ def _fit_bi_rr(arrays, clicks):
     unit = "wt.%"
     phi_data = arrays["phi"]
     wt_pct_norm = arrays["weight_pct"] #norm to 100%
+    mass_frac = wt_pct_norm/wt_pct_norm.sum()
+
     print(f"RR Int: {wt_pct_norm.sum()}")
     phi_bin_width = arrays["phi_bin_width"]
 
@@ -223,28 +225,29 @@ def _fit_bi_rr(arrays, clicks):
 
     sigma1_guess = 2.0 ** (-phi_coarse)
     sigma2_guess = 2.0 ** (-phi_fine)
-    amp_guess = max(y_coarse, y_fine) * 2.0
+    #amp_guess = max(y_coarse, y_fine) * 2.0
     w_guess = y_coarse / (y_coarse + y_fine) if (y_coarse + y_fine) > 0 else 0.5
 
-    p0 = [w_guess, sigma1_guess, 4.0, sigma2_guess, 4.0, amp_guess]
-    lower = [0.0, 1e-4, 0.3, 1e-4, 0.3, 1]
-    upper = [1.0, 50.0, 15.0, 50.0, 15.0, 500]
+    p0 = [w_guess, sigma1_guess, 4.0, sigma2_guess, 4.0]#, amp_guess]
+    lower = [0.0, 1e-4, 0.3, 1e-4, 0.3]#, 1]
+    upper = [1.0, 50.0, 15.0, 50.0, 15.0]#, 500]
     p0 = list(np.clip(p0, lower, upper))
 
-    
+    def bi_rr_density_binned(phi, w, sigma1, k1, sigma2, k2):
+        return bi_rr_density(phi, w, sigma1, k1, sigma2, k2)*phi_bin_width 
 
     popt, pcov = curve_fit(
-        bi_rr_density, phi_data, wt_pct_norm,
+        bi_rr_density_binned, phi_data, mass_frac,
         p0=p0, bounds=(lower, upper), maxfev=50000
     )
-    w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit, amp_fit = popt
+    w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit = popt
     
 
-    r2=calc_r2(bi_rr_density,popt,phi_data,wt_pct_norm)
-    rmse=calc_rmse(bi_rr_density,popt,phi_data,wt_pct_norm)
+    r2=calc_r2(bi_rr_density_binned,popt,phi_data,mass_frac)
+    rmse=calc_rmse(bi_rr_density_binned,popt,phi_data,mass_frac)*100
 
     perr = np.sqrt(np.diag(pcov))
-    w_err, s1_err, k1_err, s2_err, k2_err, amp_err = perr
+    w_err, s1_err, k1_err, s2_err, k2_err, = perr #removed amp error
 
     if lambda1_fit < lambda2_fit:
         w_fit = 1 - w_fit
@@ -257,9 +260,9 @@ def _fit_bi_rr(arrays, clicks):
     phi2_mode = -np.log2(lambda2_fit)
 
     phi_smooth = np.linspace(phi_data.min() - 0.5, phi_data.max() + 0.5, 1000)
-    y_total = bi_rr_density(phi_smooth, w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit, amp_fit)
-    y_pop1 = amp_fit * w_fit * rr_density_phi(phi_smooth, lambda1_fit, n1_fit)
-    y_pop2 = amp_fit * (1 - w_fit) * rr_density_phi(phi_smooth, lambda2_fit, n2_fit)
+    y_total = bi_rr_density(phi_smooth, w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit)*phi_bin_width*100
+    y_pop1 =  w_fit * rr_density_phi(phi_smooth, lambda1_fit, n1_fit)*phi_bin_width*100
+    y_pop2 =  (1 - w_fit) * rr_density_phi(phi_smooth, lambda2_fit, n2_fit)*phi_bin_width*100
 
     summary = (
         f"BI-ROSIN-RAMMLER FIT (PDF)\n"
@@ -268,7 +271,7 @@ def _fit_bi_rr(arrays, clicks):
         f"  n_coarse     = {n1_fit:.4f}  +/- {k1_err:.4f}\n"
         f"  lambda_fine   = {lambda2_fit:.5f} mm (phi={phi2_mode:.3f})  +/- {s2_err:.5f}\n"
         f"  k_fine       = {n2_fit:.4f}  +/- {k2_err:.4f}\n"
-        f"  amp          = {amp_fit:.4f}  +/- {amp_err:.4f}\n"
+        #f"  amp          = {amp_fit:.4f}  +/- {amp_err:.4f}\n"
         f"  RMSE    = {rmse:.4f} wt.%\n"
         f"  R2      = {r2:.4f}\n"
         f"  Unit    = {unit}"
@@ -277,8 +280,7 @@ def _fit_bi_rr(arrays, clicks):
 
     return {
         "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"w": w_fit, "sigma_coarse_mm": lambda1_fit, "n_coarse": n1_fit,
-                    "lambda_fine_mm": lambda2_fit, "k_fine": n2_fit,
-                    "amp": amp_fit},
+                    "lambda_fine_mm": lambda2_fit, "k_fine": n2_fit},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
