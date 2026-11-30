@@ -437,7 +437,7 @@ class PlotTab(QWidget):
         if not it._results_by_model:
             return
         mass_frac = it.arrays["weight_pct"] / it.arrays["weight_pct"].sum()
-        H, H_norm = entropy_of_info(mass_frac, bin_width=it.arrays["phi_bin_width"])
+        
 
         saved, failed = [], []
         for model_key, result in it._results_by_model.items():
