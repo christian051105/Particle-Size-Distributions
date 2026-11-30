@@ -14,7 +14,7 @@ from gsdfit.gui.models import (
     gaussian, bi_gaussian, bi_weibull, weibull_component,
     bi_power_law, log_bi_power_law,
     bi_rr_density, rr_density_phi,
-    bimodality_B, bi_rr_cdf
+    bimodality_B, bi_rr_cdf, entropy_of_info,
 )
 
 #----------------------------------------------------------------------
@@ -94,13 +94,14 @@ def _fit_bi_gaussian(arrays, clicks):
 
     BI = calc_BI(mu1,mu2,sig1,sig2,p)
     B = bimodality_B(mu1, mu2, sig1, sig2, p)
+    H, H_norm = entropy_of_info(mass_frac, bin_width=phi_bin_width)
 
     phi_smooth = np.linspace(phi_labels.min() - 1.0, phi_labels.max() + 1.0, 1000)
 
 
     y_total = bi_gaussian(phi_smooth, *popt) * phi_bin_width * 100 #density -> mass frac -> wt.%
-    y_pop1 = p*gaussian(phi_smooth,mu1,sig2) * phi_bin_width * 100
-    y_pop2 = (1 - p) * gaussian(phi_smooth,mu2,sig2) * phi_bin_width * 100
+    y_pop1 = p*gaussian(phi_smooth,mu1,sig1) * phi_bin_width * 100
+    y_pop2 = (1 - p)*gaussian(phi_smooth,mu2,sig2) * phi_bin_width * 100
 
     summary = (
         f"BI-GAUSSIAN FIT\n"
@@ -118,10 +119,8 @@ def _fit_bi_gaussian(arrays, clicks):
     )
 
     return {
-        "params": {"mu1": mu1, "sigma1": sig1, "mu2": mu2, "sigma2": sig2,
-                    "p": p, "BI": BI, "B": B},
-        "rmse": rmse,
-        "r2" : r2,
+        "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"mu1": mu1, "sigma1": sig1, "mu2": mu2, "sigma2": sig2,
+                    "p": p, "BI": BI, "B": B, "entropy_bits":H, "entropy_norm":H_norm},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
@@ -191,10 +190,8 @@ def _fit_bi_weibull(arrays, clicks):
     )
 
     return {
-        "params": {"lambda1_mm": lam1, "n1": n1, "lambda2_mm": lam2,
+        "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"lambda1_mm": lam1, "n1": n1, "lambda2_mm": lam2,
                     "n2": n2, "q": q},
-        "rmse": rmse,
-        "r2": r2,
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
@@ -279,11 +276,9 @@ def _fit_bi_rr(arrays, clicks):
     )
 
     return {
-        "params": {"w": w_fit, "sigma_coarse_mm": lambda1_fit, "n_coarse": n1_fit,
+        "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"w": w_fit, "sigma_coarse_mm": lambda1_fit, "n_coarse": n1_fit,
                     "lambda_fine_mm": lambda2_fit, "k_fine": n2_fit,
-                    "amp": amp_fit,"rmse":rmse, "R2": r2},
-        "rmse": None,
-        "r2":r2,
+                    "amp": amp_fit},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
@@ -307,6 +302,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     unit = "Cum. Mass. Frac"
     phi_data = arrays["phi"]
     wt_pct_norm = arrays["weight_pct"]
+    phi_bin_width=arrays["phi_bin_width"]
 
     # Empirical cumulative "coarser than" curve, M(>l)/M_T. Diameter
     # l = 2^-phi is a DECREASING function of phi, so the coarse end of
@@ -321,6 +317,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     order = np.argsort(phi_data)
     phi_data_sorted = phi_data[order]
     mass_frac_sorted = wt_pct_norm[order] / wt_pct_norm.sum()
+    
     M_gt_l_data = 1.0 - np.cumsum(mass_frac_sorted)
     M_gt_l_data = np.concatenate(([1.0], M_gt_l_data[:-1]))
     diam_mm_data = 2.0 ** (-phi_data_sorted)
@@ -453,6 +450,8 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     M_gt_l_fit = bi_rr_cdf(phi_smooth, *popt)
     diam_mm_fit = 2.0 ** (-phi_smooth)
 
+    rmse_cum_M = calc_rmse(bi_rr_cdf,popt,phi_data,M_gt_l_data) #Cum Mass Frac
+
     rr_cumulative = {
         "phi_data_sorted": phi_data_sorted,
         "diam_mm_data": diam_mm_data,
@@ -474,9 +473,8 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     )
 
     return {
-        "params": {"w": w_fit, "sigma_coarse_mm": sigma1_fit, "k_coarse": k1_fit,
+        "params": {"phi_bin_width":phi_bin_width,"rmse (Cumulative Mass Fraction)":rmse_cum_M,"w": w_fit, "sigma_coarse_mm": sigma1_fit, "k_coarse": k1_fit,
                     "sigma_fine_mm": sigma2_fit, "k_fine": k2_fit},
-        "rmse": None,
         "cum_label": f"$\\sigma_1$={sigma1_fit:.3f} mm, $k_1$={k1_fit:.3f}, "
                      f"$\\sigma_2$={sigma2_fit:.3f} mm, $k_2$={k2_fit:.3f}",
         "summary_text": summary,
@@ -493,6 +491,7 @@ def _fit_bi_power_law(arrays, clicks):
     d_mm = arrays["size_mm"]
     massp = arrays["weight_pct"]
     density = arrays["density"]
+    phi_bin_width = arrays["phi_bin_width"]
 
     valid = ~np.isnan(d_mm) & ~np.isnan(massp) & ~np.isnan(Phi) & (d_mm > 0)
     Phi, d_mm, massp = Phi[valid], d_mm[valid], massp[valid]
@@ -594,9 +593,7 @@ def _fit_bi_power_law(arrays, clicks):
     )
 
     return {
-        "params": {"lambda_f": lambda_f, "lambda_c": lambda_c, "Df": Df, "Dc": Dc},
-        "rmse_N": rmse_N,
-        "rmse_log10N":rmse_log10N,
+        "params": {"phi_bin_width":phi_bin_width,"rmse (N)": rmse_N,"rmse (log10N)":rmse_log10N,"lambda_f": lambda_f, "lambda_c": lambda_c, "Df": Df, "Dc": Dc},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "total_label": "Bi-power-law fit (cumulative N)",

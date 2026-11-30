@@ -21,7 +21,7 @@ MODEL_PARAM_COLUMNS = {
     "bi_lb_weibull": ["rmse (wt.%)","R^2","lambda1_mm", "n1", "lambda2_mm", "n2", "q"],
     "bi_power_law": ["rmse (log10N)","rmse (N)","lambda_f", "lambda_c", "Df", "Dc"],
     "bi_rr_pdf": ["rmse (wt.%)","R^2","w", "sigma_coarse_mm", "n_coarse", "lambda_fine_mm", "k_fine", "amp"],
-    "bi_rr_cdf": ["w", "sigma_coarse_mm", "k_coarse", "sigma_fine_mm", "k_fine"],
+    "bi_rr_cdf": ["rmse (Cumulative Mass Fraction)", "w", "sigma_coarse_mm", "k_coarse", "sigma_fine_mm", "k_fine"],
 }
 
 MODEL_LABELS = {
@@ -104,9 +104,7 @@ def _write_all_blocks(blocks, path=RESULTS_PATH):
             f.write("\n")
 
 
-def save_fit_result(dataset, model, params, rmse=None,rmse_N=None,rmse_log10N=None, r2=None,
-                     entropy_bits=None, entropy_norm=None,
-                     phi_bin_width=None, path=RESULTS_PATH):
+def save_fit_result(dataset, model, parameters, path=RESULTS_PATH):
     """
     path : str, optional
         Where to read/write the shared results CSV. Defaults to the
@@ -114,43 +112,35 @@ def save_fit_result(dataset, model, params, rmse=None,rmse_N=None,rmse_log10N=No
         Pass a custom path (e.g. from a GUI's output-path field) to
         save elsewhere -- each distinct path is its own independent
         results table.
+    parameters: dict, required
+        Dict containing required parameter names and values for output reporting. 
     """
     blocks = _read_all_blocks(path)
 
     # Ensure a custom output directory is created before writing the first result.
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 
-    cols = _block_columns(model)
+    required_cols = _block_columns(model)
+    #assert required_cols==parameters.keys()
     # a model outside the known set (or with new/extra param keys)
     # still gets saved -- extend its column list with whatever keys
     # show up in params that we don't already know about
-    for key in params:
-        if key not in cols:
-            cols.append(key)
+    #for key in params:
+    #    if key not in cols:
+    #        cols.append(key)
 
     existing = blocks.get(model)
     if existing is None:
-        existing = pd.DataFrame(columns=cols)
+       existing = pd.DataFrame(columns=required_cols)
     else:
-        for col in cols:
+        for col in required_cols:
             if col not in existing.columns:
                 existing[col] = np.nan
-        existing = existing.reindex(columns=cols)
+        existing = existing.reindex(columns=required_cols)
 
-    row = {col: np.nan for col in cols}
-    row["dataset"] = dataset
-    row["rmse (wt.%)"] = rmse
-    row["R^2"] = r2
-    row["entropy_bits"] = entropy_bits
-    row["entropy_norm"] = entropy_norm
-    row["phi_bin_width"] = phi_bin_width
-
-    if "rmse (log10N)" in cols:
-        row["rmse (log10N)"] = rmse_log10N
-    if "rmse (N)" in cols:
-        row["rmse (N)"] = rmse_N
-
-    row.update(params)
+    row = {}
+    row.update(parameters)
+    row["dataset"]=dataset
 
     mask = existing["dataset"] == dataset
     if mask.any():

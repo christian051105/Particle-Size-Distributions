@@ -445,14 +445,7 @@ class PlotTab(QWidget):
                 save_fit_result(
                     dataset=it.dataset_label,
                     model=model_key,
-                    params=result["params"],
-                    rmse=result.get("rmse"),
-                    rmse_N=result.get("rmse_N"),
-                    rmse_log10N=result.get("rmse_log10N"),
-                    r2=result.get("r2"),
-                    entropy_bits=H,
-                    entropy_norm=H_norm,
-                    phi_bin_width=it.arrays["phi_bin_width"],
+                    parameters=result["params"],
                     path=it.output_path,
                 )
                 saved.append(MODEL_LABELS.get(model_key, model_key))
