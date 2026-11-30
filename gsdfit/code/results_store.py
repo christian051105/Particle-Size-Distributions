@@ -11,17 +11,17 @@ RESULTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tmp.csv
 
 # Metadata columns that lead every model's block, in this order,
 # followed by that model's own parameter columns.
-METADATA_COLUMNS = ["dataset", "rmse", "entropy_bits", "entropy_norm", "phi_bin_width"]
+METADATA_COLUMNS = ["dataset","phi_bin_width"]
 
 # Each model's own parameter columns, in save/display order. This
 # replaces the old single flat PARAM_COLUMNS list -- each model now
 # only ever sees its own columns, never the other three models'.
 MODEL_PARAM_COLUMNS = {
-    "bi_gaussian": ["mu1", "sigma1", "mu2", "sigma2", "p", "BI", "B"],
-    "bi_lb_weibull": ["lambda1_mm", "n1", "lambda2_mm", "n2", "q"],
-    "bi_power_law": ["lambda_f", "lambda_c", "Df", "Dc"],
-    "bi_rr_pdf": ["w", "sigma_coarse_mm", "n_coarse", "lambda_fine_mm", "k_fine", "amp", "R2"],
-    "bi_rr_cdf": ["w", "sigma_coarse_mm", "k_coarse", "sigma_fine_mm", "k_fine", "R2"],
+    "bi_gaussian": ["rmse (wt.%)","R^2","mu1", "sigma1", "mu2", "sigma2", "p", "BI", "B", "entropy_bits", "entropy_norm",],
+    "bi_lb_weibull": ["rmse (wt.%)","R^2","lambda1_mm", "n1", "lambda2_mm", "n2", "q"],
+    "bi_power_law": ["rmse (log10N)","rmse (N)","lambda_f", "lambda_c", "Df", "Dc"],
+    "bi_rr_pdf": ["rmse (wt.%)","R^2","w", "sigma_coarse_mm", "n_coarse", "lambda_fine_mm", "k_fine", "amp"],
+    "bi_rr_cdf": ["w", "sigma_coarse_mm", "k_coarse", "sigma_fine_mm", "k_fine"],
 }
 
 MODEL_LABELS = {
@@ -104,7 +104,7 @@ def _write_all_blocks(blocks, path=RESULTS_PATH):
             f.write("\n")
 
 
-def save_fit_result(dataset, model, params, rmse=None,
+def save_fit_result(dataset, model, params, rmse=None,rmse_N=None,rmse_log10N=None, r2=None,
                      entropy_bits=None, entropy_norm=None,
                      phi_bin_width=None, path=RESULTS_PATH):
     """
@@ -139,10 +139,17 @@ def save_fit_result(dataset, model, params, rmse=None,
 
     row = {col: np.nan for col in cols}
     row["dataset"] = dataset
-    row["rmse"] = rmse
+    row["rmse (wt.%)"] = rmse
+    row["R^2"] = r2
     row["entropy_bits"] = entropy_bits
     row["entropy_norm"] = entropy_norm
     row["phi_bin_width"] = phi_bin_width
+
+    if "rmse (log10N)" in cols:
+        row["rmse (log10N)"] = rmse_log10N
+    if "rmse (N)" in cols:
+        row["rmse (N)"] = rmse_N
+
     row.update(params)
 
     mask = existing["dataset"] == dataset

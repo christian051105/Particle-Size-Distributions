@@ -16,11 +16,13 @@ from scipy.special import gamma as gamma_func
 # ---------------------------------------------------------------------
 # Bi-Gaussian (used by BG_clicker)
 # ---------------------------------------------------------------------
+def gaussian(phi,mu,sigma):
+    return np.exp(-0.5 * ((phi - mu) / sigma) ** 2) / (sigma * np.sqrt(2 * np.pi))
 
 def bi_gaussian(phi, mu1, sigma1, mu2, sigma2, p):
     """Two-component Gaussian mixture in phi space."""
-    g1 = np.exp(-0.5 * ((phi - mu1) / sigma1) ** 2) / (sigma1 * np.sqrt(2 * np.pi))
-    g2 = np.exp(-0.5 * ((phi - mu2) / sigma2) ** 2) / (sigma2 * np.sqrt(2 * np.pi))
+    g1 = gaussian(phi,mu1,sigma1)
+    g2 = gaussian(phi,mu2,sigma2)
     return p * g1 + (1.0 - p) * g2
 
 def bimodality_B(mu1, mu2, sigma1, sigma2, p):
@@ -77,10 +79,11 @@ def log_bi_power_law(phi, lam_f, lam_c, Df, Dc):
 # ---------------------------------------------------------------------
 
 def rr_density_phi(phi, sigma, k):
-    """Single Rosin-Rammler density component in phi space (sigma in mm)."""
+    """Single Rosin-Rammler density component in phi space (sigma in mm).
+    aka weibull distributed diameter (mm) expressed in phi"""
     l = 2.0 ** (-phi)
     x = (l / sigma) ** k
-    return k * x * np.exp(-x)
+    return np.log(2) * k * x * np.exp(-x)
 
 
 def bi_rr_density(phi, w, sigma1, k1, sigma2, k2, amp):
@@ -88,7 +91,17 @@ def bi_rr_density(phi, w, sigma1, k1, sigma2, k2, amp):
     return amp * (w * rr_density_phi(phi, sigma1, k1) +
                   (1 - w) * rr_density_phi(phi, sigma2, k2))
 
-
+def bi_rr_cdf(phi, w, sigma1, k1, sigma2, k2):
+    """
+    Cumulative 'coarser than' curve M(>l)/M_T for the bi-Rosin-Rammler
+    distribution, in closed form -- the Rosin-Rammler density
+    integrates analytically, so this is fit directly rather than by
+    numerically integrating a separately-fitted density.
+    """
+    l = 2.0 ** (-phi)
+    surv1 = 1.0 - np.exp(-(l / sigma1) ** k1)
+    surv2 = 1.0 - np.exp(-(l / sigma2) ** k2)
+    return w * surv1 + (1.0 - w) * surv2
 # ---------------------------------------------------------------------
 # Secondary mm axis helper (shared by all plotting code)
 # ---------------------------------------------------------------------

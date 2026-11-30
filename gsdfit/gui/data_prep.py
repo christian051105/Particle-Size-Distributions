@@ -79,7 +79,7 @@ def build_arrays(df, mapping, conventions=None, phi_bin_width=None):
     weight_pct = None
     if mapping.get("weight") is not None:
         weight_col = mapping["weight"]
-        w_raw = pd.to_numeric(df[weight_col], errors="coerce").to_numpy(dtype=float)
+        w_raw = pd.to_numeric(df[weight_col], errors="coerce").to_numpy(dtype=float) #input wt column
         w_raw = np.nan_to_num(w_raw, nan=0.0)
         total = w_raw.sum()
         if total <= 0:
@@ -87,7 +87,7 @@ def build_arrays(df, mapping, conventions=None, phi_bin_width=None):
                 f"Weight column '{weight_col}' sums to zero or less; "
                 "check the column mapping."
             )
-        weight_pct = w_raw / total * 100.0
+        weight_pct = w_raw / total * 100.0 # normalised mass fraction to %
 
     # density: always an array the same length as the table, so the
     # validity mask and sort below apply to it like every other column
@@ -101,6 +101,7 @@ def build_arrays(df, mapping, conventions=None, phi_bin_width=None):
     valid = np.isfinite(phi_edge)
     phi_edge = phi_edge[valid]
     density = density[valid]
+    
     if weight_pct is not None:
         weight_pct = weight_pct[valid]
 
@@ -114,7 +115,7 @@ def build_arrays(df, mapping, conventions=None, phi_bin_width=None):
     if phi_bin_width is None:
         phi_bin_width = suggest_bin_width(detect_phi_bin_width(phi_edge))
 
-    phi = phi_edge - phi_bin_width / 2.0
+    phi = phi_edge - phi_bin_width / 2.0 #bin center in phi!
     size_mm = 2.0 ** (-phi)
 
     return {
