@@ -11,12 +11,32 @@ GSDFit is a desktop application for fitting and comparing bimodal statistical mo
 
 The PyQt6 interface guides users through loading CSV files, confirming column mappings and bin width, selecting initial peak positions on the plot, reviewing fitted curves, and exporting parameters and figures.
 
-## Download GSDFit for Windows
+## Download GSDFit for Windows or macOS
 
 > [!IMPORTANT]
-> **Windows users:** Download and run the pre-built installer—no Python or development environment is required.
+> Download the pre-built installer for your operating system—no Python or development environment is required.
 
-**[Download the latest Windows installer](https://github.com/christian051105/Particle-Size-Distributions/releases/latest)**
+**[Download the latest GSDFit release](https://github.com/christian051105/Particle-Size-Distributions/releases/latest)**
+
+### Windows
+
+Download the release asset named:
+
+```text
+GSDFit-<version>-Setup.exe
+```
+
+For example, `GSDFit-1.2.3-Setup.exe`. Run the installer, then open **GSDFit** from the Windows Start menu.
+
+### macOS
+
+Download the release asset named:
+
+```text
+gsdfit-<version>-macOS.dmg
+```
+
+For example, `gsdfit-1.2.3-macOS.dmg`. Open the DMG and drag **GSDFit.app** to the Applications folder, then launch **GSDFit** from Applications.
 
 ## Installing GSDFit as a Python package on Windows, Linux, and macOS
 
