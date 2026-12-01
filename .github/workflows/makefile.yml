@@ -35,15 +35,17 @@ jobs:
     - run: |
           conda info
           conda env list
-          
+          conda run -n gsdfit-dev python -c "import sys; print(sys.executable)"
+          conda run -n gsdfit-dev python -c "import PyQt6; print(PyQt6.__file__)"
+        
     - name: test-conda
       run: |
-        python -c "import sys; print(sys.executable)"
-        python -c "import PyQt6; print(PyQt6.__file__)"
+        conda run -n gsdfit-dev python -c "import sys; print(sys.executable)"
+        conda run -n gsdfit-dev python -c "import PyQt6; print(PyQt6.__file__)"
         
     - name: build-dist
       run: |
-          make build
+          conda run -n gsdfit-dev pyinstaller gsdfit.spec
           ls ${{ github.workspace }}/dist/gsdfit
           
     - name: Verify build
