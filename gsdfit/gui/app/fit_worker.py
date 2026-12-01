@@ -38,6 +38,21 @@ def calc_BI(mu1,mu2,sig1,sig2,p):
               * np.sqrt(p * (1.0 - p)))
     return BI
 
+def order_size(lam1,sig1,lam2,sig2,w=None,phi=False):
+    "lam1 lam2 assumed in mm unless phi specified, reorders such that lam1 is the coarse pop (smaller phi, larger mm)"
+    if phi:
+        if lam1 > lam2:
+                if w is not None:
+                    w = 1 - w
+                lam1, lam2 = lam2, lam1
+                sig1, sig2 = sig2, sig1
+    else:
+        if lam1 < lam2:
+                if w is not None:
+                    w = 1 - w
+                lam1, lam2 = lam2, lam1
+                sig1, sig2 = sig2, sig1
+    return lam1, sig1, lam2, sig2, w
 
 
 # ---------------------------------------------------------------------
@@ -88,6 +103,7 @@ def _fit_bi_gaussian(arrays, clicks):
     )
     perr = np.sqrt(np.diag(pcov))
     mu1, sig1, mu2, sig2, p = popt
+    mu1,sig1,mu2,sig2,p = order_size(*popt, phi=True) #ensure mu1 is the coarse pop (smaller phi, larger mm)
 
     rmse = calc_rmse(bi_gaussian_binned,popt,phi_labels,mass_frac) * 100 #rmse mass frac in wt.%
     r2 = calc_r2(bi_gaussian_binned,popt,phi_labels,mass_frac)
@@ -163,7 +179,9 @@ def _fit_bi_weibull(arrays, clicks):
         p0=p0, bounds=(lb, ub), maxfev=30000
     )
     perr = np.sqrt(np.diag(pcov))
-    lam1, n1, lam2, n2, q = popt
+
+    lam1, n1, lam2, n2, q = order_size(*popt) #ensure lam1 is the coarse pop (smaller phi, larger mm)
+
     
     rmse = calc_rmse(bi_weibull_binned,popt,phi_labels,mass_frac)*100 #rmse for mass per bin in wt.%
     r2   = calc_r2(bi_weibull_binned,popt,phi_labels,mass_frac)
@@ -249,12 +267,7 @@ def _fit_bi_rr(arrays, clicks):
     perr = np.sqrt(np.diag(pcov))
     w_err, s1_err, k1_err, s2_err, k2_err, = perr #removed amp error
 
-    if lambda1_fit < lambda2_fit:
-        w_fit = 1 - w_fit
-        lambda1_fit, lambda2_fit = lambda2_fit, lambda1_fit
-        n1_fit, n2_fit = n2_fit, n1_fit
-        s1_err, s2_err = s2_err, s1_err
-        k1_err, k2_err = k2_err, k1_err
+    lambda1_fit,n1_fit,lambda2_fit,n2_fit,w_fit = order_size(lambda1_fit,n1_fit,lambda2_fit,n2_fit,w_fit)
 
     lam1_phi = -np.log2(lambda1_fit)
     lam2_phi = -np.log2(lambda2_fit)
@@ -438,12 +451,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     perr = np.sqrt(np.diag(pcov))
     w_err, s1_err, k1_err, s2_err, k2_err = perr
 
-    if sigma1_fit < sigma2_fit:
-        w_fit = 1 - w_fit
-        sigma1_fit, sigma2_fit = sigma2_fit, sigma1_fit
-        k1_fit, k2_fit = k2_fit, k1_fit
-        s1_err, s2_err = s2_err, s1_err
-        k1_err, k2_err = k2_err, k1_err
+    sigma1_fit, k1_fit, sigma2_fit, k2_fit, w_fit = order_size(sigma1_fit, k1_fit, sigma2_fit, k2_fit, w_fit)
 
     phi1_mode = -np.log2(sigma1_fit)
     phi2_mode = -np.log2(sigma2_fit)
@@ -576,6 +584,8 @@ def _fit_bi_power_law(arrays, clicks):
 
 
     lambda_f, lambda_c, Df, Dc = p_fit
+
+    lambda_c, lambda_f, Dc, Df = order_size(lambda_c, lambda_f, Dc, Df,phi=True)
 
     phi_smooth = np.linspace(Phi.min() - 1, Phi.max() + 1, 1000)
     with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
