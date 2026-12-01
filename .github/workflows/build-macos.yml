@@ -70,7 +70,6 @@ jobs:
           exit 1
         fi
         echo "version=$version" >> "$GITHUB_OUTPUT"
-        echo "installer=dist/GSDFit-$version-Setup-macOS.dmg" >> $env:GITHUB_OUTPUT
 
     - name: Create DMG
       id: create-dmg
@@ -83,11 +82,20 @@ jobs:
       id: verify-installer
       shell: bash
       run: |
-        dmg="${{ github.workspace }}/${{ steps.create-dmg.outputs.dmg_path }}"
+        version='${{ steps.release-version.outputs.version }}'
+        dmg="$GITHUB_WORKSPACE/gsdfit-$version-macOS.dmg"
+
         if [[ ! -f "$dmg" ]]; then
-          echo "DMG not found: $dmg"
+          dmg="$(find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -name 'gsdfit-*-macOS.dmg' -print -quit)"
+        fi
+
+        if [[ -z "$dmg" || ! -f "$dmg" ]]; then
+          echo "DMG not found; contents of $GITHUB_WORKSPACE:"
+          find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -name '*.dmg' -print
           exit 1
         fi
+
+        echo "DMG found: $dmg"
         echo "dmg_path=$dmg" >> "$GITHUB_OUTPUT"
 
     - name: Publish installer to GitHub Release
