@@ -1,0 +1,87 @@
+name: build exe
+
+permissions:
+  contents: write
+
+
+on:
+  push:
+    tags:
+      - v*
+
+jobs:
+  build:
+
+    runs-on: macos-latest
+    
+    defaults:
+      run:
+        shell: pwsh
+
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: List files in the repository
+      run: |
+        ls ${{ github.workspace }}
+        
+    - name: Setup Miniconda
+      uses: conda-incubator/setup-miniconda@v4.1.0
+      with:
+          activate-environment: gsdfit-dev
+          environment-file: gsdfit-dev.yml
+          auto-activate: true
+    - run: |
+          conda info
+          conda env list
+          
+    - name: test-conda
+      run: |
+        python -c "import sys; print(sys.executable)"
+        python -c "import PyQt6; print(PyQt6.__file__)"
+        
+    - name: build-dist
+      run: |
+          make build
+          ls ${{ github.workspace }}/dist/gsdfit
+          
+    - name: Verify build
+      run: |
+        if (-not (Test-Path "${{ github.workspace }}/dist/gsdfit/gsdfit.exe")) {
+          throw "Build did not produce dist/gsdfit/gsdfit.exe"
+        }
+
+    - name: Get release version
+      id: release-version
+      env:
+        RELEASE_TAG: ${{ github.ref_name }}
+      run: |
+        $tag = $env:RELEASE_TAG
+        if ($tag -notmatch '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)$') {
+          throw "Release tag must use format vMAJOR.MINOR.PATCH"
+        }
+    
+        $version = $Matches.version
+        "version=$version" >> $env:GITHUB_OUTPUT
+        "installer=dist/GSDFit-$version-Setup.exe" >> $env:GITHUB_OUTPUT
+
+    - name: Compile .ISS to .EXE Installer
+      uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+      with:
+        path: gsdfit.iss
+        options: /DMyAppVersion=${{ steps.release-version.outputs.version }}
+
+    - name: Verify installer
+      run: |
+        $installer = '${{ steps.release-version.outputs.installer }}'
+        if (-not (Test-Path $installer)) {
+          throw "Installer was not created at $installer"
+        }
+
+    - name: Publish installer to GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ github.ref_name }}
+        files: ${{ steps.release-version.outputs.installer }}
+        generate_release_notes: true
