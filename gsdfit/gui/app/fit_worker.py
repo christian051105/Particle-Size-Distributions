@@ -190,7 +190,7 @@ def _fit_bi_weibull(arrays, clicks):
     )
 
     return {
-        "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"lambda1_mm": lam1, "n1": n1, "lambda2_mm": lam2,
+        "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"lam1":lam1_phi,"lambda1_mm": lam1, "n1": n1,"lam2":lam2_phi, "lambda2_mm": lam2,
                     "n2": n2, "q": q},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
@@ -256,8 +256,8 @@ def _fit_bi_rr(arrays, clicks):
         s1_err, s2_err = s2_err, s1_err
         k1_err, k2_err = k2_err, k1_err
 
-    phi1_mode = -np.log2(lambda1_fit)
-    phi2_mode = -np.log2(lambda2_fit)
+    lam1_phi = -np.log2(lambda1_fit)
+    lam2_phi = -np.log2(lambda2_fit)
 
     phi_smooth = np.linspace(phi_data.min() - 0.5, phi_data.max() + 0.5, 1000)
     y_total = bi_rr_density(phi_smooth, w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit)*phi_bin_width*100
@@ -267,9 +267,9 @@ def _fit_bi_rr(arrays, clicks):
     summary = (
         f"BI-ROSIN-RAMMLER FIT (PDF)\n"
         f"  w (coarse mass fraction) = {w_fit:.4f} +/- {w_err:.4f}\n"
-        f"  lambda_coarse = {lambda1_fit:.5f} mm (phi={phi1_mode:.3f})  +/- {s1_err:.5f}\n"
-        f"  n_coarse     = {n1_fit:.4f}  +/- {k1_err:.4f}\n"
-        f"  lambda_fine   = {lambda2_fit:.5f} mm (phi={phi2_mode:.3f})  +/- {s2_err:.5f}\n"
+        f"  lambda_coarse = {lambda1_fit:.5f} mm (phi={lam1_phi:.3f})  +/- {s1_err:.5f}\n"
+        f"  k_coarse     = {n1_fit:.4f}  +/- {k1_err:.4f}\n"
+        f"  lambda_fine   = {lambda2_fit:.5f} mm (phi={lam2_phi:.3f})  +/- {s2_err:.5f}\n"
         f"  k_fine       = {n2_fit:.4f}  +/- {k2_err:.4f}\n"
         #f"  amp          = {amp_fit:.4f}  +/- {amp_err:.4f}\n"
         f"  RMSE    = {rmse:.4f} wt.%\n"
@@ -279,8 +279,8 @@ def _fit_bi_rr(arrays, clicks):
     )
 
     return {
-        "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"w": w_fit, "sigma_coarse_mm": lambda1_fit, "n_coarse": n1_fit,
-                    "lambda_fine_mm": lambda2_fit, "k_fine": n2_fit},
+        "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"w": w_fit, "sigma_coarse (phi)":lam1_phi,"sigma_coarse_mm": lambda1_fit, "k_coarse": n1_fit,
+                    "sigma_fine (phi)":lam2_phi,"sigma_fine_mm": lambda2_fit, "k_fine": n2_fit},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
@@ -475,8 +475,8 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     )
 
     return {
-        "params": {"phi_bin_width":phi_bin_width,"rmse (Cumulative Mass Fraction)":rmse_cum_M,"w": w_fit, "sigma_coarse_mm": sigma1_fit, "k_coarse": k1_fit,
-                    "sigma_fine_mm": sigma2_fit, "k_fine": k2_fit},
+        "params": {"phi_bin_width":phi_bin_width,"rmse (Cumulative Mass Fraction)":rmse_cum_M,"w": w_fit,"sigma_coarse (phi)":phi1_mode, "sigma_coarse_mm": sigma1_fit, "k_coarse": k1_fit,
+                    "sigma_fine (phi)":phi2_mode, "sigma_fine_mm": sigma2_fit, "k_fine": k2_fit},
         "cum_label": f"$\\sigma_1$={sigma1_fit:.3f} mm, $k_1$={k1_fit:.3f}, "
                      f"$\\sigma_2$={sigma2_fit:.3f} mm, $k_2$={k2_fit:.3f}",
         "summary_text": summary,
