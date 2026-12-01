@@ -1,0 +1,95 @@
+name: build exe
+
+permissions:
+  contents: write
+
+
+on:
+  push:
+    tags:
+      - v*
+
+jobs:
+  build:
+
+    runs-on: macos-latest
+    
+    defaults:
+      run:
+        shell: bash
+
+
+    steps:
+    - uses: actions/checkout@v6
+
+    - name: List files in the repository
+      run: |
+        ls ${{ github.workspace }}
+        
+    - name: Setup Miniconda
+      uses: conda-incubator/setup-miniconda@v4.1.0
+      with:
+          activate-environment: gsdfit-dev
+          environment-file: gsdfit-dev.yml
+          auto-activate: true
+    - run: |
+          conda info
+          conda env list
+          
+    - name: test-conda
+      run: |
+        python -c "import sys; print(sys.executable)"
+        python -c "import PyQt6; print(PyQt6.__file__)"
+        
+    - name: build-dist
+      run: |
+          pyinstaller --windowed -n "gsdfit" --add-data "gsdfit/gui/app/logos:gsdfit/gui/app/logos" gsdfit/__main__.py
+          ls ${{ github.workspace }}/dist
+          
+    - name: Verify build
+      shell: bash
+      run: |
+        if [[ ! -d "${{ github.workspace }}/dist/gsdfit.app" ]]; then
+          echo "Build did not produce dist/gsdfit.app"
+          exit 1
+        fi
+
+    - name: Get release version
+      id: release-version
+      shell: bash
+      env:
+        RELEASE_TAG: ${{ github.ref_name }}
+      run: |
+        if [[ "$RELEASE_TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?)$ ]]; then
+          version="${BASH_REMATCH[1]}"
+        else
+          echo "Release tag must use format vMAJOR.MINOR.PATCH"
+          exit 1
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "installer=dist/GSDFit-$version-Setup-macOS.dmg" >> $env:GITHUB_OUTPUT
+
+    - name: Create DMG
+      id: create-dmg
+      uses: L-Super/create-dmg-actions@v1
+      with:
+        dmg_name: 'gsdfit-${{ steps.release-version.outputs.version }}-macOS'
+        src_dir: 'dist/gsdfit.app'
+
+    - name: Verify installer
+      id: verify-installer
+      shell: bash
+      run: |
+        dmg="${{ github.workspace }}/${{ steps.create-dmg.outputs.dmg_path }}"
+        if [[ ! -f "$dmg" ]]; then
+          echo "DMG not found: $dmg"
+          exit 1
+        fi
+        echo "dmg_path=$dmg" >> "$GITHUB_OUTPUT"
+
+    - name: Publish installer to GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ github.ref_name }}
+        files: ${{ steps.verify-installer.outputs.dmg_path }}
+        generate_release_notes: true
