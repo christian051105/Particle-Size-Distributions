@@ -56,6 +56,55 @@ def order_size(lam1,sig1,lam2,sig2,w=None,phi=False):
 
 
 # ---------------------------------------------------------------------
+# Multistart fitting for the density models
+# ---------------------------------------------------------------------
+def _multistart_fit(model, x, y, p0, lb, ub, loc_idx, loc_is_phi,
+                    n_trials=20, maxfev=50000):
+    """
+    Fit from the click-based guess and perturbed copies of it, and keep
+    the solution with the lowest sum of squared residuals.
+
+    loc_idx    : positions of the two location parameters in p0. Each
+                 must be followed directly by its shape parameter.
+    loc_is_phi : True if the locations are in phi, False if in mm.
+
+    Returns popt and pcov with the coarse population first.
+    """
+    rng = np.random.default_rng(0)
+    p0 = np.asarray(p0, dtype=float)
+    best = None
+    for trial in range(n_trials):
+        start = p0.copy()
+        if trial > 0:
+            start *= rng.uniform(0.5, 1.8, size=len(p0))
+            for i in loc_idx:
+                s = rng.uniform(-1.0, 1.0)  # shift in phi units
+                start[i] = p0[i] + s if loc_is_phi else p0[i] * 2.0 ** s
+        start = np.clip(start, lb, ub)
+        try:
+            popt, pcov = curve_fit(model, x, y, p0=start,
+                                   bounds=(lb, ub), maxfev=maxfev)
+        except RuntimeError:
+            continue
+        ssr = float(np.sum((y - model(x, *popt)) ** 2))
+        if np.isfinite(ssr) and (best is None or ssr < best[0]):
+            best = (ssr, popt, pcov)
+    if best is None:
+        raise RuntimeError("All multistart attempts failed to converge.")
+    _, popt, pcov = best
+
+    # put the coarse population first (smaller phi, or larger mm)
+    i, j = loc_idx
+    if (popt[i] > popt[j]) if loc_is_phi else (popt[i] < popt[j]):
+        w = ({0, 1, 2, 3, 4} - {i, i + 1, j, j + 1}).pop()  # weight index
+        order = list(range(5))
+        order[i], order[i + 1], order[j], order[j + 1] = j, j + 1, i, i + 1
+        popt, pcov = popt[order], pcov[np.ix_(order, order)]
+        popt[w] = 1.0 - popt[w]
+    return popt, pcov
+
+
+# ---------------------------------------------------------------------
 # Bi-Gaussian
 # ---------------------------------------------------------------------
 def _fit_bi_gaussian(arrays, clicks):
@@ -74,9 +123,9 @@ def _fit_bi_gaussian(arrays, clicks):
     mu1_guess, mu2_guess = phi1, phi2 #initial mean peak positions from user input
 
     default_sigma = 1.0 #
-    y1_frac = max(y1 / mass_pct.sum() if mass_pct.sum() > 0 else 0, 1e-6) #mass frac at selected points. 
+    y1_frac = max(y1 / mass_pct.sum() if mass_pct.sum() > 0 else 0, 1e-6) #mass frac at selected points.
     y2_frac = max(y2 / mass_pct.sum() if mass_pct.sum() > 0 else 0, 1e-6)
-    
+
     w_guess = y1 / (y1 + y2) if (y1 + y2) > 0 else 0.5
 
     sigma1_guess = max(w_guess / (y1_frac * np.sqrt(2 * np.pi)), 0.3) if y1_frac > 0 else default_sigma
@@ -97,13 +146,12 @@ def _fit_bi_gaussian(arrays, clicks):
         return bi_gaussian(phi, mu1, sigma1, mu2, sigma2, p) * phi_bin_width #bi gauss norm to 1
 
     #Fitting
-    popt, pcov = curve_fit(
+    popt, pcov = _multistart_fit(
         bi_gaussian_binned, phi_labels, mass_frac,
-        p0=p0, bounds=(lb, ub), maxfev=30000
+        p0, lb, ub, loc_idx=[0, 2], loc_is_phi=True
     )
     perr = np.sqrt(np.diag(pcov))
-    mu1, sig1, mu2, sig2, p = popt
-    mu1,sig1,mu2,sig2,p = order_size(*popt, phi=True) #ensure mu1 is the coarse pop (smaller phi, larger mm)
+    mu1, sig1, mu2, sig2, p = popt #already ordered, coarse pop first
 
     rmse = calc_rmse(bi_gaussian_binned,popt,phi_labels,mass_frac) * 100 #rmse mass frac in wt.%
     r2 = calc_r2(bi_gaussian_binned,popt,phi_labels,mass_frac)
@@ -120,7 +168,7 @@ def _fit_bi_gaussian(arrays, clicks):
     y_pop2 = (1 - p)*gaussian(phi_smooth,mu2,sig2) * phi_bin_width * 100
 
     summary = (
-        f"BI-GAUSSIAN FIT\n"
+        f"BI-GAUSSIAN FIT (best of 20 multistart attempts)\n"
         f"  mu1    = {mu1:+.3f} Phi   +/- {perr[0]:.3f}\n"
         f"  sigma1 = {sig1:.3f} Phi   +/- {perr[1]:.3f}\n"
         f"  mu2    = {mu2:+.3f} Phi   +/- {perr[2]:.3f}\n"
@@ -131,7 +179,7 @@ def _fit_bi_gaussian(arrays, clicks):
         f"  RMSE   = {rmse:.4f} wt.%\n"
         f"  R2      = {r2:.4f}\n"
         f"  Unit    = {unit}"
-                
+
     )
 
     return {
@@ -174,15 +222,15 @@ def _fit_bi_weibull(arrays, clicks):
     def bi_weibull_binned(phi, lam1, n1, lam2, n2, q):
         return bi_weibull(phi, lam1, n1, lam2, n2, q) * phi_bin_width
 
-    popt, pcov = curve_fit(
+    popt, pcov = _multistart_fit(
         bi_weibull_binned, phi_labels, mass_frac,
-        p0=p0, bounds=(lb, ub), maxfev=30000
+        p0, lb, ub, loc_idx=[0, 2], loc_is_phi=False
     )
     perr = np.sqrt(np.diag(pcov))
 
-    lam1, n1, lam2, n2, q = order_size(*popt) #ensure lam1 is the coarse pop (smaller phi, larger mm)
+    lam1, n1, lam2, n2, q = popt #already ordered, coarse pop first
 
-    
+
     rmse = calc_rmse(bi_weibull_binned,popt,phi_labels,mass_frac)*100 #rmse for mass per bin in wt.%
     r2   = calc_r2(bi_weibull_binned,popt,phi_labels,mass_frac)
 
@@ -195,7 +243,7 @@ def _fit_bi_weibull(arrays, clicks):
     y_pop2 = (1 - q) * weibull_component(phi_smooth, lam2, n2) * phi_bin_width * 100
 
     summary = (
-        f"BI-LENGTH BIASED WEIBULL FIT\n"
+        f"BI-LENGTH BIASED WEIBULL FIT (best of 20 multistart attempts)\n"
         f"  lambda1 = {lam1:.4f} mm ({lam1_phi:+.3f} Phi)  +/- {perr[0]:.4f}\n"
         f"  n1      = {n1:.4f}  +/- {perr[1]:.4f}\n"
         f"  lambda2 = {lam2:.6f} mm ({lam2_phi:+.3f} Phi)  +/- {perr[2]:.6f}\n"
@@ -204,7 +252,7 @@ def _fit_bi_weibull(arrays, clicks):
         f"  RMSE    = {rmse:.4f} wt.%\n"
         f"  R2      = {r2:.4f}\n"
         f"  Unit    = {unit}"
-        
+
     )
 
     return {
@@ -243,31 +291,28 @@ def _fit_bi_rr(arrays, clicks):
 
     sigma1_guess = 2.0 ** (-phi_coarse)
     sigma2_guess = 2.0 ** (-phi_fine)
-    #amp_guess = max(y_coarse, y_fine) * 2.0
     w_guess = y_coarse / (y_coarse + y_fine) if (y_coarse + y_fine) > 0 else 0.5
 
-    p0 = [w_guess, sigma1_guess, 4.0, sigma2_guess, 4.0]#, amp_guess]
-    lower = [0.0, 1e-4, 0.3, 1e-4, 0.3]#, 1]
-    upper = [1.0, 50.0, 15.0, 50.0, 15.0]#, 500]
+    p0 = [w_guess, sigma1_guess, 4.0, sigma2_guess, 4.0]
+    lower = [0.0, 1e-4, 0.3, 1e-4, 0.3]
+    upper = [1.0, 50.0, 15.0, 50.0, 15.0]
     p0 = list(np.clip(p0, lower, upper))
 
     def bi_rr_density_binned(phi, w, sigma1, k1, sigma2, k2):
-        return bi_rr_density(phi, w, sigma1, k1, sigma2, k2)*phi_bin_width 
+        return bi_rr_density(phi, w, sigma1, k1, sigma2, k2)*phi_bin_width
 
-    popt, pcov = curve_fit(
+    popt, pcov = _multistart_fit(
         bi_rr_density_binned, phi_data, mass_frac,
-        p0=p0, bounds=(lower, upper), maxfev=50000
+        p0, lower, upper, loc_idx=[1, 3], loc_is_phi=False
     )
-    w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit = popt
-    
+    w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit = popt #already ordered, coarse pop first
+
 
     r2=calc_r2(bi_rr_density_binned,popt,phi_data,mass_frac)
     rmse=calc_rmse(bi_rr_density_binned,popt,phi_data,mass_frac)*100
 
     perr = np.sqrt(np.diag(pcov))
-    w_err, s1_err, k1_err, s2_err, k2_err, = perr #removed amp error
-
-    lambda1_fit,n1_fit,lambda2_fit,n2_fit,w_fit = order_size(lambda1_fit,n1_fit,lambda2_fit,n2_fit,w_fit)
+    w_err, s1_err, k1_err, s2_err, k2_err = perr
 
     lam1_phi = -np.log2(lambda1_fit)
     lam2_phi = -np.log2(lambda2_fit)
@@ -278,17 +323,16 @@ def _fit_bi_rr(arrays, clicks):
     y_pop2 =  (1 - w_fit) * rr_density_phi(phi_smooth, lambda2_fit, n2_fit)*phi_bin_width*100
 
     summary = (
-        f"BI-ROSIN-RAMMLER FIT (PDF)\n"
+        f"BI-ROSIN-RAMMLER FIT (PDF, best of 20 multistart attempts)\n"
         f"  w (coarse mass fraction) = {w_fit:.4f} +/- {w_err:.4f}\n"
         f"  lambda_coarse = {lambda1_fit:.5f} mm (phi={lam1_phi:.3f})  +/- {s1_err:.5f}\n"
         f"  k_coarse     = {n1_fit:.4f}  +/- {k1_err:.4f}\n"
         f"  lambda_fine   = {lambda2_fit:.5f} mm (phi={lam2_phi:.3f})  +/- {s2_err:.5f}\n"
         f"  k_fine       = {n2_fit:.4f}  +/- {k2_err:.4f}\n"
-        #f"  amp          = {amp_fit:.4f}  +/- {amp_err:.4f}\n"
         f"  RMSE    = {rmse:.4f} wt.%\n"
         f"  R2      = {r2:.4f}\n"
         f"  Unit    = {unit}"
-                
+
     )
 
     return {
@@ -298,7 +342,7 @@ def _fit_bi_rr(arrays, clicks):
         "y_total": y_total,
         "y_pop1": y_pop1,
         "y_pop2": y_pop2,
-        "total_label": f"Bi-Rosin-Rammler fit (R\u00b2={r2:.3f})",
+        "total_label": f"Bi-Rosin-Rammler fit (R²={r2:.3f})",
         "pop1_label": f"Coarse Pop.  $d'_c$={lambda1_fit:.3f} mm, $k_c$={n1_fit:.3f}",
         "pop2_label": f"Fine Pop.  $d'_f$={lambda2_fit:.3f} mm, $k_f$={n2_fit:.3f}",
         "summary_text": summary,
@@ -332,7 +376,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     order = np.argsort(phi_data)
     phi_data_sorted = phi_data[order]
     mass_frac_sorted = wt_pct_norm[order] / wt_pct_norm.sum()
-    
+
     M_gt_l_data = 1.0 - np.cumsum(mass_frac_sorted)
     M_gt_l_data = np.concatenate(([1.0], M_gt_l_data[:-1]))
     diam_mm_data = 2.0 ** (-phi_data_sorted)
@@ -353,7 +397,6 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     # LOW-quantile crossing (small M, high/positive phi).
     phi_75 = _phi_at_quantile(0.75)
     phi_25 = _phi_at_quantile(0.25)
-    phi_50 = _phi_at_quantile(0.50)
 
     # local steepness near each crossing, from the empirical curve's
     # own slope -- steeper => higher k. Guard against zero/negative
@@ -380,17 +423,16 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     sigma1_guess = float(np.clip(2.0 ** (-phi_75), 1e-6, 1e6))
     sigma2_guess = float(np.clip(2.0 ** (-phi_25), 1e-6, 1e6))
 
-    # w guess from the curve's value at its flattest (lowest-slope)
-    # point in the middle of the phi range -- approximates the
-    # plateau height, i.e. the coarse population's mass fraction.
+    # w guess from the curve's flattest (lowest-slope) point between the
+    # 0.75 and 0.25 crossings. The curve is "coarser than", so the
+    # coarse population's mass fraction is 1 minus its value there.
     # Falls back to 0.5 if no clear interior plateau exists.
-    interior = (phi_data_sorted > phi_data_sorted.min() + 0.1 * phi_span) & \
-               (phi_data_sorted < phi_data_sorted.max() - 0.1 * phi_span)
+    interior = (phi_data_sorted > phi_75) & (phi_data_sorted < phi_25)
     if interior.sum() >= 3:
         interior_phi = phi_data_sorted[interior]
         interior_m = M_gt_l_data[interior]
         grad = np.abs(np.gradient(interior_m, interior_phi))
-        w_guess = float(np.clip(interior_m[np.argmin(grad)], 0.05, 0.95))
+        w_guess = float(np.clip(1.0 - interior_m[np.argmin(grad)], 0.05, 0.95))
     else:
         w_guess = 0.5
 
@@ -405,8 +447,6 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     lower = [0.0, sigma_lo, 0.3, sigma_lo, 0.3]
     upper = [1.0, sigma_hi, 15.0, sigma_hi, 15.0]
     p0_base = list(np.clip(p0_base, lower, upper))
-
-    ss_tot = np.sum((M_gt_l_data - M_gt_l_data.mean()) ** 2)
 
     rng = np.random.default_rng(0)
     n_trials = 20
@@ -433,7 +473,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
         if not np.all(np.isfinite(fit_vals_trial)):
             continue
         sse_res_trial = np.sum((M_gt_l_data - fit_vals_trial) ** 2)
-        
+
 
         if sse_res_trial < best_sse:
             best_sse = sse_res_trial
@@ -450,6 +490,8 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     w_fit, sigma1_fit, k1_fit, sigma2_fit, k2_fit = popt
     perr = np.sqrt(np.diag(pcov))
     w_err, s1_err, k1_err, s2_err, k2_err = perr
+    if sigma1_fit < sigma2_fit: #errors must follow the population swap below
+        s1_err, k1_err, s2_err, k2_err = s2_err, k2_err, s1_err, k1_err
 
     sigma1_fit, k1_fit, sigma2_fit, k2_fit, w_fit = order_size(sigma1_fit, k1_fit, sigma2_fit, k2_fit, w_fit)
 
@@ -478,8 +520,9 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
         f"  k_coarse     = {k1_fit:.4f}  +/- {k1_err:.4f}\n"
         f"  sigma_fine   = {sigma2_fit:.5f} mm (phi={phi2_mode:.3f})  +/- {s2_err:.5f}\n"
         f"  k_fine       = {k2_fit:.4f}  +/- {k2_err:.4f}\n"
+        f"  RMSE    = {rmse_cum_M:.4f}\n"
         f"  Unit    = {unit}"
-                
+
     )
 
     return {
@@ -579,13 +622,13 @@ def _fit_bi_power_law(arrays, clicks):
             "Try clicking closer to each mode's peak."
         )
 
-    rmse_log10N = calc_rmse(log_bi_power_law, popt_trial, phi_masked, logN_masked)
-    rmse_N = calc_rmse(bi_power_law, popt_trial, phi_masked, N_masked)
+    rmse_log10N = calc_rmse(log_bi_power_law, p_fit, phi_masked, logN_masked)
+    rmse_N = calc_rmse(bi_power_law, p_fit, phi_masked, N_masked)
 
 
     lambda_f, lambda_c, Df, Dc = p_fit
 
-    lambda_c, lambda_f, Dc, Df = order_size(lambda_c, lambda_f, Dc, Df,phi=True)
+    lambda_c, Dc, lambda_f, Df, _ = order_size(lambda_c, Dc, lambda_f, Df, phi=True)
 
     phi_smooth = np.linspace(Phi.min() - 1, Phi.max() + 1, 1000)
     with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
@@ -601,7 +644,7 @@ def _fit_bi_power_law(arrays, clicks):
         f"  RMSE (log10 N) = {rmse_log10N:.4f}\n"
         f"  RMSE (N) = {rmse_N:.4f}\n"
         f"  Unit     = {unit}"
-                
+
     )
 
     return {
