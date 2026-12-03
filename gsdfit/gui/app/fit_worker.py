@@ -184,7 +184,8 @@ def _fit_bi_gaussian(arrays, clicks):
 
     return {
         "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"mu1": mu1, "sigma1": sig1, "mu2": mu2, "sigma2": sig2,
-                    "p": p, "BI": BI, "B": B, "entropy_bits":H, "entropy_norm":H_norm},
+                    "p": p, "BI": BI, "B": B, "entropy_bits":H, "entropy_norm":H_norm,
+                    **dict(zip(["mu1_se", "sigma1_se", "mu2_se", "sigma2_se", "p_se"], perr))},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
@@ -257,7 +258,8 @@ def _fit_bi_weibull(arrays, clicks):
 
     return {
         "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"lam1":lam1_phi,"lambda1_mm": lam1, "n1": n1,"lam2":lam2_phi, "lambda2_mm": lam2,
-                    "n2": n2, "q": q},
+                    "n2": n2, "q": q,
+                    **dict(zip(["lambda1_mm_se", "n1_se", "lambda2_mm_se", "n2_se", "q_se"], perr))},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
@@ -337,7 +339,9 @@ def _fit_bi_rr(arrays, clicks):
 
     return {
         "params": {"phi_bin_width":phi_bin_width,"rmse (wt.%)":rmse,"R^2":r2,"w": w_fit, "sigma_coarse (phi)":lam1_phi,"sigma_coarse_mm": lambda1_fit, "k_coarse": n1_fit,
-                    "sigma_fine (phi)":lam2_phi,"sigma_fine_mm": lambda2_fit, "k_fine": n2_fit},
+                    "sigma_fine (phi)":lam2_phi,"sigma_fine_mm": lambda2_fit, "k_fine": n2_fit,
+                    "w_se": w_err, "sigma_coarse_mm_se": s1_err, "k_coarse_se": k1_err,
+                    "sigma_fine_mm_se": s2_err, "k_fine_se": k2_err},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "y_pop1": y_pop1,
@@ -527,7 +531,9 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
 
     return {
         "params": {"phi_bin_width":phi_bin_width,"rmse (Cumulative Mass Fraction)":rmse_cum_M,"w": w_fit,"sigma_coarse (phi)":phi1_mode, "sigma_coarse_mm": sigma1_fit, "k_coarse": k1_fit,
-                    "sigma_fine (phi)":phi2_mode, "sigma_fine_mm": sigma2_fit, "k_fine": k2_fit},
+                    "sigma_fine (phi)":phi2_mode, "sigma_fine_mm": sigma2_fit, "k_fine": k2_fit,
+                    "w_se": w_err, "sigma_coarse_mm_se": s1_err, "k_coarse_se": k1_err,
+                    "sigma_fine_mm_se": s2_err, "k_fine_se": k2_err},
         "cum_label": f"$\\sigma_1$={sigma1_fit:.3f} mm, $k_1$={k1_fit:.3f}, "
                      f"$\\sigma_2$={sigma2_fit:.3f} mm, $k_2$={k2_fit:.3f}",
         "summary_text": summary,
@@ -583,6 +589,7 @@ def _fit_bi_power_law(arrays, clicks):
     n_trials = 20
     best_fval = np.inf
     p_fit = None
+    pcov_fit = None
 
     with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
         for trial in range(n_trials):
@@ -615,6 +622,7 @@ def _fit_bi_power_law(arrays, clicks):
             if fval_trial < best_fval:
                 best_fval = fval_trial
                 p_fit = popt_trial
+                pcov_fit = pcov_trial
 
     if p_fit is None:
         raise RuntimeError(
@@ -628,6 +636,10 @@ def _fit_bi_power_law(arrays, clicks):
 
     lambda_f, lambda_c, Df, Dc = p_fit
 
+    lamf_err, lamc_err, Df_err, Dc_err = np.sqrt(np.diag(pcov_fit))
+    if lambda_c > lambda_f: #errors must follow the branch swap below
+        lamf_err, lamc_err, Df_err, Dc_err = lamc_err, lamf_err, Dc_err, Df_err
+
     lambda_c, Dc, lambda_f, Df, _ = order_size(lambda_c, Dc, lambda_f, Df, phi=True)
 
     phi_smooth = np.linspace(Phi.min() - 1, Phi.max() + 1, 1000)
@@ -637,10 +649,10 @@ def _fit_bi_power_law(arrays, clicks):
     summary = (
         f"BI-POWER-LAW FIT (best of {n_trials} multistart attempts)\n"
         f"  Constant Density? {len(density)==1}\n"
-        f"  lambda_f = {lambda_f:.4g} Phi\n"
-        f"  lambda_c = {lambda_c:.4g} Phi\n"
-        f"  Df       = {Df:.3f}\n"
-        f"  Dc       = {Dc:.3f}\n"
+        f"  lambda_f = {lambda_f:.4g} Phi  +/- {lamf_err:.3f}\n"
+        f"  lambda_c = {lambda_c:.4g} Phi  +/- {lamc_err:.3f}\n"
+        f"  Df       = {Df:.3f}  +/- {Df_err:.3f}\n"
+        f"  Dc       = {Dc:.3f}  +/- {Dc_err:.3f}\n"
         f"  RMSE (log10 N) = {rmse_log10N:.4f}\n"
         f"  RMSE (N) = {rmse_N:.4f}\n"
         f"  Unit     = {unit}"
@@ -648,7 +660,8 @@ def _fit_bi_power_law(arrays, clicks):
     )
 
     return {
-        "params": {"phi_bin_width":phi_bin_width,"rmse (N)": rmse_N,"rmse (log10N)":rmse_log10N,"lambda_f": lambda_f, "lambda_c": lambda_c, "Df": Df, "Dc": Dc},
+        "params": {"phi_bin_width":phi_bin_width,"rmse (N)": rmse_N,"rmse (log10N)":rmse_log10N,"lambda_f": lambda_f, "lambda_c": lambda_c, "Df": Df, "Dc": Dc,
+                    "lambda_f_se": lamf_err, "lambda_c_se": lamc_err, "Df_se": Df_err, "Dc_se": Dc_err},
         "phi_smooth": phi_smooth,
         "y_total": y_total,
         "total_label": "Bi-power-law fit (cumulative N)",
