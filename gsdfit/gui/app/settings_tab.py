@@ -96,7 +96,11 @@ class SettingsTab(QWidget):
         # --- header row selection -------------------------------------
         header_box = QGroupBox("1. Confirm header row")
         header_layout = QVBoxLayout(header_box)
-        header_label = QLabel("The row containing your column headers is detected automatically. Check the selection before pressing \"Confirm\". To select a different row as your column headers change the index in the header row index box and press confirm.")
+        header_label = QLabel(
+            "The row containing the column headers is detected automatically. "
+            "Review the selection, then click \"Confirm\". To choose a different "
+            "header row, change the header-row index and click \"Confirm\"."
+        )
         header_label.setWordWrap(True)
         header_layout.addWidget(header_label)
 
@@ -112,7 +116,7 @@ class SettingsTab(QWidget):
         header_layout.addWidget(self.preview_list)
 
         header_row_row = QHBoxLayout()
-        header_row_row.addWidget(QLabel("Index of header row in selected csv file:"))
+        header_row_row.addWidget(QLabel("Header-row index in the selected CSV file:"))
         self.header_row_spin = QSpinBox()
         self.header_row_spin.setRange(0, 19)
         header_row_row.addWidget(self.header_row_spin)
@@ -156,7 +160,7 @@ class SettingsTab(QWidget):
 
         mapping_form.addRow("Weight / mass column:", self.weight_combo)
 
-        mapping_form.addRow("Density (kg m^-3; Constant or row header)", self.density_combo)
+        mapping_form.addRow("Density (kg m⁻³; constant or column)", self.density_combo)
 
         options_layout.addWidget(mapping_box)
 
@@ -165,7 +169,7 @@ class SettingsTab(QWidget):
         bin_box = QGroupBox("3. Particle diameter bin width (phi)")
         bin_layout = QHBoxLayout(bin_box)
         bin_layout.addWidget(QLabel(
-            "Needed so entropy is comparable across datasets."
+            "Required to make entropy comparable across datasets."
         ))
         self.bin_width_spin = QDoubleSpinBox()
         self.bin_width_spin.setRange(0.05, 5.0)
@@ -183,7 +187,7 @@ class SettingsTab(QWidget):
         model_box_layout = QVBoxLayout(model_box)
         model_instruction = QLabel(
             "Select one or more models. All selected models are fit from "
-            "the same two peak clicks on the next tab."
+            "the same two peak selections on the next tab."
         )
         model_instruction.setWordWrap(True)
         model_box_layout.addWidget(model_instruction)
@@ -213,7 +217,7 @@ class SettingsTab(QWidget):
             model_box_layout.addWidget(cb)
 
         self.power_law_note = QLabel(
-            "Bi-power-law needs a physical size column (mm/\u00b5m) -- "
+            "Bi-power-law needs a physical size column (mm/\u00b5m) — "
             "select one above, or deselect Bi-power-law."
         )
         self.power_law_note.setStyleSheet("color: #a06000;")
@@ -292,7 +296,7 @@ class SettingsTab(QWidget):
         try:
             lines = preview_csv_lines(path, n_preview_rows=50)
         except Exception as e:
-            QMessageBox.warning(self, "Could not read file", str(e))
+            QMessageBox.warning(self, "Could Not Read File", str(e))
             return
         self._guess_header_row(lines)
         self.populate_table(lines)
@@ -313,7 +317,7 @@ class SettingsTab(QWidget):
 
     def _on_load_columns(self):
         if not self.csv_path:
-            QMessageBox.warning(self, "No file", "Select a CSV file first.")
+            QMessageBox.warning(self, "No File Selected", "Select a CSV file first.")
             return
         if self.header_row != self.header_row_spin.value():
             self.header_row = self.header_row_spin.value()
@@ -322,16 +326,17 @@ class SettingsTab(QWidget):
         try:
             self.raw_df = load_raw_table(self.csv_path, header_row)
         except Exception as e:
-            QMessageBox.warning(self, "Could not parse file",
-                                 f"Failed to read the table with header row "
+            QMessageBox.warning(self, "Could Not Parse File",
+                                 f"Could not read the table using header row "
                                  f"{header_row}:\n{e}")
             return
 
         cols = list(self.raw_df.columns)
 
         if not cols:
-            QMessageBox.warning(self, "No columns found",
-                                 "That header row produced no columns. Try a different row.")
+            QMessageBox.warning(self, "No Columns Found",
+                                 "The selected header row produced no columns. "
+                                 "Try a different row.")
             return
 
         if len(cols)<self.ncols:
@@ -419,7 +424,7 @@ class SettingsTab(QWidget):
 
     def _on_confirm(self):
         if self.raw_df is None:
-            QMessageBox.warning(self, "Not ready", "Load columns before confirming.")
+            QMessageBox.warning(self, "Not Ready", "Load the columns before confirming.")
             return
 
         size_col = self.size_combo.currentText()
@@ -429,16 +434,16 @@ class SettingsTab(QWidget):
 
         model_keys = self._selected_model_keys()
         if not model_keys:
-            QMessageBox.warning(self, "No model selected",
+            QMessageBox.warning(self, "No Model Selected",
                                  "Select at least one model to fit.")
             return
         if not size_col:
-            QMessageBox.warning(self, "Grain size column required",
-                                 "All models need a grain size column (\u03a6, mm, or \u00b5m).")
+            QMessageBox.warning(self, "Grain-Size Column Required",
+                                 "All models require a grain-size column (\u03a6, mm, or \u00b5m).")
             return
         if weight_col is None:
-            QMessageBox.warning(self, "Weight column required",
-                                 "All models need a weight/mass column.")
+            QMessageBox.warning(self, "Weight Column Required",
+                                 "All models require a weight/mass column.")
             return
 
         mapping = {"size": size_col, "size_type": self._current_size_type(), "weight": weight_col,"density":density_col}
@@ -446,12 +451,12 @@ class SettingsTab(QWidget):
         try:
             arrays = build_arrays(self.raw_df, mapping) #phi is bin centers in phi
         except ValueError as e:
-            QMessageBox.warning(self, "Could not build data", str(e))
+            QMessageBox.warning(self, "Could Not Build Data", str(e))
             return
 
         if arrays["n_points"] == 0:
-            QMessageBox.warning(self, "No valid rows",
-                                 "No valid rows were found -- check your column mapping.")
+            QMessageBox.warning(self, "No Valid Rows",
+                                 "No valid rows were found. Check your column mapping.")
             return
 
         arrays["phi_bin_width"] = self.bin_width_spin.value()

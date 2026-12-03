@@ -234,7 +234,7 @@ class PlotTab(QWidget):
             self.figure.clear()
             self._sync_figure_size_to_canvas()
             ax = self.figure.add_subplot(111)
-            ax.text(0.5, 0.5, "No results yet.", ha='center', va='center')
+            ax.text(0.5, 0.5, "No results available.", ha='center', va='center')
             self.canvas.draw()
             self.canvas.repaint()
             self.page_label.setText("")
@@ -258,7 +258,7 @@ class PlotTab(QWidget):
 
         if kind == "overlay":
             density_keys_done = [k for k in self._density_models() if k in it._results_by_model]
-            title = f"{it.dataset_label} -- ALL SELECTED PDF MODELS"
+            title = f"{it.dataset_label} — ALL SELECTED PDF MODELS"
             self._render_density_panel(ax, it, phi, weight_pct, density_keys_done,
                                         title=title, is_overlay=True)
             if it.density_clicks:
@@ -292,7 +292,7 @@ class PlotTab(QWidget):
         self.canvas.draw()
 
         n = len(self._panel_specs)
-        self.page_label.setText(f"Page {self._page_index + 1} / {n}  --  {self._page_title_for(spec)}")
+        self.page_label.setText(f"Page {self._page_index + 1} / {n}  —  {self._page_title_for(spec)}")
         self.prev_button.setEnabled(self._page_index > 0)
         self.next_button.setEnabled(self._page_index < n - 1)
 
@@ -317,10 +317,10 @@ class PlotTab(QWidget):
                     label=result.get("total_label", MODEL_LABELS[model_key]))
             if "y_pop1" in result:
                 ax.plot(phi_smooth, result["y_pop1"], color=color, lw=1.50,
-                        ls=pop1_ls, alpha=0.7, label=result.get("pop1_label", "Pop. 1"))
+                        ls=pop1_ls, alpha=0.7, label=result.get("pop1_label", "Population 1"))
             if "y_pop2" in result:
                 ax.plot(phi_smooth, result["y_pop2"], color=color, lw=1.50,
-                        ls=pop2_ls, alpha=0.7, label=result.get("pop2_label", "Pop. 2"))
+                        ls=pop2_ls, alpha=0.7, label=result.get("pop2_label", "Population 2"))
 
         twin = add_mm_twin_axis(ax)
 
@@ -370,9 +370,9 @@ class PlotTab(QWidget):
             cd = results.get("cd_bi_power",None)
             if cd is not None:
                 ax.semilogy(cd["cumulative_data"]["phi"], cd["cumulative_data"]["N_cum"], 'ob', markersize=5,
-                            label='Constant Density Data', zorder=4)
+                            label='Constant-density data', zorder=4)
                 ax.semilogy(cd["phi_smooth"], cd["y_total"],'-', color='blue', lw=2,
-                            label="Constant Density Fit")
+                            label="Constant-density fit")
 
             ax.legend(
                 fontsize=7,
@@ -381,7 +381,7 @@ class PlotTab(QWidget):
                 framealpha=0.85,
             )
         else:
-            ax.text(0.5, 0.5, "No fit yet.", ha='center', va='center',
+            ax.text(0.5, 0.5, "No fit available.", ha='center', va='center',
                     transform=ax.transAxes, fontsize=9, color='grey')
 
         ax.invert_xaxis()

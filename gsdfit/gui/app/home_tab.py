@@ -28,16 +28,16 @@ LOGO_FILES = [
 LOGO_MAX_HEIGHT = 56
 
 INSTRUCTIONS = """
-<h2>GSDFit: a toolkit for fitting bimodal grain-size distributions</h2>
+<h2>GSDFit: A Toolkit for Fitting Bimodal Grain-Size Distributions</h2>
 <p>This tool fits bimodal statistical models (Bi-Gaussian, Bi-Weibull,
-Bi-power-law, Bi-Rosin-Rammler) to Particle Size Distribution data.</p>
-<p><b>To get started:</b></p>
+Bi-power-law, and Bi-Rosin-Rammler) to particle size distribution data.</p>
+<p><b>Getting Started</b></p>
 <ol>
-<li>Click <b>Open CSV File</b> below and select your particle size data.</li>
-<li>On the next tab, confirm how the file should be read (header row,
-which columns are phi / size / weight) and choose which model(s) to fit.</li>
-<li>Click each mode's peak on the plot to give the fit a starting guess,
-then review the fitted curve and save the results.</li>
+<li>Click <b>Open CSV File</b> below and select a particle size dataset.</li>
+<li>On the next tab, confirm how the file should be read, map the phi, size,
+and weight columns, and select one or more models to fit.</li>
+<li>Click each mode's peak on the plot to provide a starting estimate,
+then review the fitted curves and export the results.</li>
 </ol>
 """
 
@@ -99,8 +99,8 @@ class HomeTab(QWidget):
         # -- Citation Information ---------------------------------------------
         doi_url = "https://DOI.Placeholder" #"https://github.com/christian051105/Particle-Size-Distributions" # 
         citation_text_html = (
-            "If you use this toolkit for any publications please cite the following paper: "
-            "McKay et al,. (Date), {Placeholder Title/Journal}, doi: "
+            "If you use this toolkit in a publication, please cite: "
+            "McKay et al. (Year), {Placeholder Title/Journal}, doi: "
             f"<a href=\"{doi_url}\">{doi_url}</a>"
         )
         cite_label = QLabel(citation_text_html)
@@ -153,5 +153,6 @@ class HomeTab(QWidget):
             return
     
 
-        self.status_label.setText(f"Selected: {selected_files}")
+        selected_names = ", ".join(selected_files)
+        self.status_label.setText(f"Selected: {selected_names}")
         self.file_selected.emit(selected_files)

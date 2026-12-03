@@ -73,7 +73,7 @@ def build_arrays(df, mapping, conventions=None, phi_bin_width=None):
         with np.errstate(divide="ignore", invalid="ignore"):
             phi_edge = -np.log2(size_raw / 1000.0)
     else:
-        raise ValueError(f"Unknown size_type '{size_type}'.")
+        raise ValueError(f"Unknown size type: '{size_type}'.")
 
     # weights
     weight_pct = None
@@ -84,8 +84,8 @@ def build_arrays(df, mapping, conventions=None, phi_bin_width=None):
         total = w_raw.sum()
         if total <= 0:
             raise ValueError(
-                f"Weight column '{weight_col}' sums to zero or less; "
-                "check the column mapping."
+                f"Weight column '{weight_col}' totals zero or less. "
+                "Check the column mapping."
             )
         weight_pct = w_raw / total * 100.0 # normalised mass fraction to %
 

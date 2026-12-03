@@ -196,21 +196,21 @@ class InteractiveTab(QWidget):
     def _update_instructions(self):
         model_names = ", ".join(MODEL_LABELS[k] for k in self.model_keys)
         if self._phase == "density":
-            phase_msg = ("Click the peak of each mode on the OVERLAY page "
-                          "(2 clicks: coarse mode, then fine mode -- order doesn't matter).")
+            phase_msg = ("Click two peaks of the data on the overlay page to set the inital guesses for fitting. "
+                          "(Order does not matter).")
             if self._has_power_law():
-                phase_msg += (" Bi-power-law needs its own 2 clicks afterward -- "
+                phase_msg += (" Bi-power-law needs two additional selections afterward — "
                                "you'll be moved there automatically.")
             if self._has_rr_cdf():
-                phase_msg += (" Bi-Rosin-Rammler Cumulative fits automatically -- "
-                               "no clicks needed for it.")
+                phase_msg += (" Bi-Rosin-Rammler Cumulative fits automatically "
+                               "and requires no selections.")
         elif self._phase == "power_law":
-            phase_msg = ("Now click 2 points on the Bi-power-law page "
-                          "to set ITS starting guess -- separate from the "
+            phase_msg = ("Now click two crossover points (gradient changes) on the Bi-power-law page "
+                          "to set its starting estimate — separate from the "
                           "density models' clicks.")
             if self._has_rr_cdf():
                 phase_msg += (" Bi-Rosin-Rammler Cumulative fits automatically "
-                               "once this is done -- no clicks needed for it.")
+                               "once this is complete and requires no selections.")
         else:
             phase_msg = "All fits complete. Moving to the Results tab..."
 
@@ -247,7 +247,7 @@ class InteractiveTab(QWidget):
             self.figure.clear()
             self._sync_figure_size_to_canvas()
             ax = self.figure.add_subplot(111)
-            ax.text(0.5, 0.5, "No click-driven models selected.",
+            ax.text(0.5, 0.5, "No models requiring selections were selected.",
                     ha='center', va='center')
             self.canvas.draw()
             self.canvas.repaint()
@@ -274,7 +274,7 @@ class InteractiveTab(QWidget):
 
         if kind == "overlay":
             density_keys_done = [k for k in self._density_models() if k in self._results_by_model]
-            title = f"{self.dataset_label} -- ALL SELECTED PDF MODELS"
+            title = f"{self.dataset_label} — ALL SELECTED PDF MODELS"
             if is_target:
                 title += " (click the peaks to set starting guess)"
             twin = self._render_density_panel(ax, phi, weight_pct, density_keys_done,
@@ -388,7 +388,7 @@ class InteractiveTab(QWidget):
                 phase_models.append("cd_bi_power")
 
         prior_text = self.results_text.toPlainText()
-        self.results_text.setPlainText((prior_text + "\n\n" if prior_text else "") + "Fitting...")
+        self.results_text.setPlainText((prior_text + "\n\n" if prior_text else "") + "Fitting in progress...")
         self.worker = FitWorker(phase_models, self.arrays, clicks)
         self.worker.model_done.connect(self._on_model_done)
         self.worker.model_failed.connect(self._on_model_failed)
@@ -446,10 +446,10 @@ class InteractiveTab(QWidget):
         if self._results_by_model:
             self.fitting_complete.emit()
         else:
-            QMessageBox.warning(self, "All fits failed",
+            QMessageBox.warning(self, "All Fits Failed",
                                  "None of the selected models converged. "
                                  "Try Reset Clicks and click closer to each "
-                                 "mode's true peak.")
+                                 "mode's actual peak.")
 
     # ---------------------------------------------------------------
     def _render_density_panel(self, ax, phi, weight_pct, model_keys_to_plot, title, is_overlay=False):
@@ -472,10 +472,10 @@ class InteractiveTab(QWidget):
                     label=result.get("total_label", MODEL_LABELS[model_key]))
             if "y_pop1" in result:
                 ax.plot(phi_smooth, result["y_pop1"], color=color, lw=1.50,
-                        ls=pop1_ls, alpha=0.7, label=result.get("pop1_label", "Pop. 1"))
+                        ls=pop1_ls, alpha=0.7, label=result.get("pop1_label", "Population 1"))
             if "y_pop2" in result:
                 ax.plot(phi_smooth, result["y_pop2"], color=color, lw=1.50,
-                        ls=pop2_ls, alpha=0.7, label=result.get("pop2_label", "Pop. 2"))
+                        ls=pop2_ls, alpha=0.7, label=result.get("pop2_label", "Population 2"))
 
         twin = add_mm_twin_axis(ax)
 
@@ -488,7 +488,7 @@ class InteractiveTab(QWidget):
         ax.set_ylabel(r'$N(\leq\phi)/N_0$')
         title = 'Bi-power-law'
         if is_click_target:
-            title += ' -- click crossover(s) (change of direction) to set starting guess'
+            title += ' — click crossover points to set the starting estimate'
         ax.set_title(title, fontsize=10, fontweight='bold', pad=32)
         phi = self.arrays["phi"]
         ax.set_xlim(phi.min() - 4, phi.max() + 4)
@@ -546,7 +546,7 @@ class InteractiveTab(QWidget):
                                                         markersize=5, label='Data', zorder=4)
                     ax.legend(fontsize=7, loc='lower left', framealpha=0.85)
             else:
-                ax.text(0.5, 0.5, "No size column mapped -- cannot preview data",
+                ax.text(0.5, 0.5, "No size column mapped — cannot preview data",
                         ha='center', va='center', transform=ax.transAxes,
                         fontsize=9, color='grey')
 

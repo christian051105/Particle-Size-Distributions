@@ -39,7 +39,7 @@ def calc_BI(mu1,mu2,sig1,sig2,p):
     return BI
 
 def order_size(lam1,sig1,lam2,sig2,w=None,phi=False):
-    "lam1 lam2 assumed in mm unless phi specified, reorders such that lam1 is the coarse pop (smaller phi, larger mm)"
+    "Lam1 and lam2 are assumed to be in millimetres unless phi is specified and reorder lam1 as the coarse population (smaller phi, larger millimetres)."
     if phi:
         if lam1 > lam2:
                 if w is not None:
@@ -93,7 +93,7 @@ def _multistart_fit(model, x, y, p0, lb, ub, loc_idx, loc_is_phi,
         raise RuntimeError("All multistart attempts failed to converge.")
     _, popt, pcov = best
 
-    # put the coarse population first (smaller phi, or larger mm)
+    # Put the coarse population first (smaller phi or larger mm).
     i, j = loc_idx
     if (popt[i] > popt[j]) if loc_is_phi else (popt[i] < popt[j]):
         w = ({0, 1, 2, 3, 4} - {i, i + 1, j, j + 1}).pop()  # weight index
@@ -110,20 +110,20 @@ def _multistart_fit(model, x, y, p0, lb, ub, loc_idx, loc_is_phi,
 def _fit_bi_gaussian(arrays, clicks):
     unit = "wt.%"
 
-    phi_labels = arrays["phi"] #phi bin centers
+    phi_labels = arrays["phi"]  # Phi bin centres.
 
-    mass_pct = arrays["weight_pct"] # mass percent in bin
+    mass_pct = arrays["weight_pct"]  # Mass percent in bin.
 
-    mass_frac = mass_pct / mass_pct.sum() #mass frac per bin
+    mass_frac = mass_pct / mass_pct.sum()  # Mass fraction per bin.
 
-    phi_bin_width = arrays["phi_bin_width"] #bin width in phi
+    phi_bin_width = arrays["phi_bin_width"]  # Bin width in phi.
 
-    #Seeding Inital Guesses from user input
+    # Seed initial guesses from user input.
     (phi1, y1), (phi2, y2) = sorted(clicks, key=lambda pt: pt[0])
-    mu1_guess, mu2_guess = phi1, phi2 #initial mean peak positions from user input
+    mu1_guess, mu2_guess = phi1, phi2  # Initial mean peak positions from user input.
 
-    default_sigma = 1.0 #
-    y1_frac = max(y1 / mass_pct.sum() if mass_pct.sum() > 0 else 0, 1e-6) #mass frac at selected points.
+    default_sigma = 1.0
+    y1_frac = max(y1 / mass_pct.sum() if mass_pct.sum() > 0 else 0, 1e-6)  # Mass fraction at selected points.
     y2_frac = max(y2 / mass_pct.sum() if mass_pct.sum() > 0 else 0, 1e-6)
 
     w_guess = y1 / (y1 + y2) if (y1 + y2) > 0 else 0.5
@@ -133,17 +133,17 @@ def _fit_bi_gaussian(arrays, clicks):
     sigma1_guess = float(np.clip(sigma1_guess, 0.3, 6.0))
     sigma2_guess = float(np.clip(sigma2_guess, 0.3, 6.0))
 
-    p0 = [mu1_guess, sigma1_guess, mu2_guess, sigma2_guess, w_guess] #inital parameter guess
+    p0 = [mu1_guess, sigma1_guess, mu2_guess, sigma2_guess, w_guess]  # Initial parameter guess.
 
     phi_span = float(phi_labels.max() - phi_labels.min())
 
-    #Set Bounds for paramaters
+    # Set bounds for parameters.
     lb = [phi_labels.min() - phi_span, 0.05, phi_labels.min() - phi_span, 0.05, 0.01]
     ub = [phi_labels.max() + phi_span, phi_span, phi_labels.max() + phi_span, phi_span, 0.99]
     p0 = list(np.clip(p0, lb, ub))
 
     def bi_gaussian_binned(phi, mu1, sigma1, mu2, sigma2, p):
-        return bi_gaussian(phi, mu1, sigma1, mu2, sigma2, p) * phi_bin_width #bi gauss norm to 1
+        return bi_gaussian(phi, mu1, sigma1, mu2, sigma2, p) * phi_bin_width  # Normalize the bi-Gaussian to one.
 
     #Fitting
     popt, pcov = _multistart_fit(
@@ -151,9 +151,9 @@ def _fit_bi_gaussian(arrays, clicks):
         p0, lb, ub, loc_idx=[0, 2], loc_is_phi=True
     )
     perr = np.sqrt(np.diag(pcov))
-    mu1, sig1, mu2, sig2, p = popt #already ordered, coarse pop first
+    mu1, sig1, mu2, sig2, p = popt  # Already ordered, coarse population first.
 
-    rmse = calc_rmse(bi_gaussian_binned,popt,phi_labels,mass_frac) * 100 #rmse mass frac in wt.%
+    rmse = calc_rmse(bi_gaussian_binned,popt,phi_labels,mass_frac) * 100  # RMSE mass fraction in wt.%.
     r2 = calc_r2(bi_gaussian_binned,popt,phi_labels,mass_frac)
 
     BI = calc_BI(mu1,mu2,sig1,sig2,p)
@@ -163,21 +163,21 @@ def _fit_bi_gaussian(arrays, clicks):
     phi_smooth = np.linspace(phi_labels.min() - 1.0, phi_labels.max() + 1.0, 1000)
 
 
-    y_total = bi_gaussian(phi_smooth, *popt) * phi_bin_width * 100 #density -> mass frac -> wt.%
+    y_total = bi_gaussian(phi_smooth, *popt) * phi_bin_width * 100  # Density to mass fraction to wt.%.
     y_pop1 = p*gaussian(phi_smooth,mu1,sig1) * phi_bin_width * 100
     y_pop2 = (1 - p)*gaussian(phi_smooth,mu2,sig2) * phi_bin_width * 100
 
     summary = (
         f"BI-GAUSSIAN FIT (best of 20 multistart attempts)\n"
-        f"  mu1    = {mu1:+.3f} Phi   +/- {perr[0]:.3f}\n"
-        f"  sigma1 = {sig1:.3f} Phi   +/- {perr[1]:.3f}\n"
-        f"  mu2    = {mu2:+.3f} Phi   +/- {perr[2]:.3f}\n"
-        f"  sigma2 = {sig2:.3f} Phi   +/- {perr[3]:.3f}\n"
-        f"  p      = {p:.4f}        +/- {perr[4]:.4f}\n"
+        f"  mu1    = {mu1:+.3f} phi  ± {perr[0]:.3f}\n"
+        f"  sigma1 = {sig1:.3f} phi  ± {perr[1]:.3f}\n"
+        f"  mu2    = {mu2:+.3f} phi  ± {perr[2]:.3f}\n"
+        f"  sigma2 = {sig2:.3f} phi  ± {perr[3]:.3f}\n"
+        f"  p      = {p:.4f}        ± {perr[4]:.4f}\n"
         f"  BI     = {BI:.3f}  ({'bimodal' if BI > 1.1 else 'unimodal'})\n"
         f"  B      = {B:.3f}\n"
         f"  RMSE   = {rmse:.4f} wt.%\n"
-        f"  R2      = {r2:.4f}\n"
+        f"  R²      = {r2:.4f}\n"
         f"  Unit    = {unit}"
 
     )
@@ -191,8 +191,8 @@ def _fit_bi_gaussian(arrays, clicks):
         "y_pop1": y_pop1,
         "y_pop2": y_pop2,
         "total_label": "Bi-Gaussian fit",
-        "pop1_label": f"Coarse Pop.  $\\mu_1$ = {mu1:.2f} $\\phi$, $\\sigma_1$ = {sig1:.3f}",
-        "pop2_label": f"Fine Pop.  $\\mu_2$ = {mu2:.2f} $\\phi$, $\\sigma_2$ = {sig2:.3f}",
+        "pop1_label": f"Coarse population: $\\mu_1$ = {mu1:.2f} $\\phi$, $\\sigma_1$ = {sig1:.3f}",
+        "pop2_label": f"Fine population: $\\mu_2$ = {mu2:.2f} $\\phi$, $\\sigma_2$ = {sig2:.3f}",
         "summary_text": summary,
     }
 
@@ -229,10 +229,10 @@ def _fit_bi_weibull(arrays, clicks):
     )
     perr = np.sqrt(np.diag(pcov))
 
-    lam1, n1, lam2, n2, q = popt #already ordered, coarse pop first
+    lam1, n1, lam2, n2, q = popt  # Already ordered, coarse population first.
 
 
-    rmse = calc_rmse(bi_weibull_binned,popt,phi_labels,mass_frac)*100 #rmse for mass per bin in wt.%
+    rmse = calc_rmse(bi_weibull_binned,popt,phi_labels,mass_frac)*100  # RMSE for mass per bin in wt.%.
     r2   = calc_r2(bi_weibull_binned,popt,phi_labels,mass_frac)
 
     lam1_phi = -np.log2(lam1)
@@ -245,13 +245,13 @@ def _fit_bi_weibull(arrays, clicks):
 
     summary = (
         f"BI-LENGTH BIASED WEIBULL FIT (best of 20 multistart attempts)\n"
-        f"  lambda1 = {lam1:.4f} mm ({lam1_phi:+.3f} Phi)  +/- {perr[0]:.4f}\n"
-        f"  n1      = {n1:.4f}  +/- {perr[1]:.4f}\n"
-        f"  lambda2 = {lam2:.6f} mm ({lam2_phi:+.3f} Phi)  +/- {perr[2]:.6f}\n"
-        f"  n2      = {n2:.4f}  +/- {perr[3]:.4f}\n"
-        f"  q       = {q:.4f}  +/- {perr[4]:.4f}\n"
+        f"  lambda1 = {lam1:.4f} mm ({lam1_phi:+.3f} phi)  ± {perr[0]:.4f}\n"
+        f"  n1      = {n1:.4f}  ± {perr[1]:.4f}\n"
+        f"  lambda2 = {lam2:.6f} mm ({lam2_phi:+.3f} phi)  ± {perr[2]:.6f}\n"
+        f"  n2      = {n2:.4f}  ± {perr[3]:.4f}\n"
+        f"  q       = {q:.4f}  ± {perr[4]:.4f}\n"
         f"  RMSE    = {rmse:.4f} wt.%\n"
-        f"  R2      = {r2:.4f}\n"
+        f"  R²      = {r2:.4f}\n"
         f"  Unit    = {unit}"
 
     )
@@ -265,26 +265,26 @@ def _fit_bi_weibull(arrays, clicks):
         "y_pop1": y_pop1,
         "y_pop2": y_pop2,
         "total_label": "Bi-Length Biased Weibull fit",
-        "pop1_label": f"Coarse Pop.  $\\lambda_1$ = {lam1:.3f} mm, $n_1$= {n1:.3f}",
-        "pop2_label": f"Fine Pop.  $\\lambda_2$ = {lam2:.5f} mm, $n_2$ = {n2:.3f}",
+        "pop1_label": f"Coarse population: $\\lambda_1$ = {lam1:.3f} mm, $n_1$ = {n1:.3f}",
+        "pop2_label": f"Fine population: $\\lambda_2$ = {lam2:.5f} mm, $n_2$ = {n2:.3f}",
         "summary_text": summary,
     }
 
 
 # ---------------------------------------------------------------------
-# Bi-Rosin-Rammler -- PDF (density fit only; no cumulative here)
+# Bi-Rosin-Rammler — PDF (density fit only; no cumulative here)
 # ---------------------------------------------------------------------
 def _fit_bi_rr(arrays, clicks):
-    print("Running Bi-Rosin_Rammler PDF fit")
+    print("Running the bi-Rosin-Rammler PDF fit.")
     unit = "wt.%"
     phi_data = arrays["phi"]
-    wt_pct_norm = arrays["weight_pct"] #norm to 100%
+    wt_pct_norm = arrays["weight_pct"]  # Normalize to 100%.
     mass_frac = wt_pct_norm/wt_pct_norm.sum()
 
-    print(f"RR Int: {wt_pct_norm.sum()}")
+    print(f"RR integral: {wt_pct_norm.sum()}")
     phi_bin_width = arrays["phi_bin_width"]
 
-    # rr_clicker.py expects (coarse_click, fine_click) IN ORDER, unsorted --
+    # rr_clicker.py expects (coarse_click, fine_click) in order, unsorted —
     # coarse first, fine second. Our clicks come in whatever order the user
     # clicked, so sort by phi (fine phi is numerically larger) to guarantee
     # coarse-then-fine regardless of click order.
@@ -307,7 +307,7 @@ def _fit_bi_rr(arrays, clicks):
         bi_rr_density_binned, phi_data, mass_frac,
         p0, lower, upper, loc_idx=[1, 3], loc_is_phi=False
     )
-    w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit = popt #already ordered, coarse pop first
+    w_fit, lambda1_fit, n1_fit, lambda2_fit, n2_fit = popt  # Already ordered, coarse population first.
 
 
     r2=calc_r2(bi_rr_density_binned,popt,phi_data,mass_frac)
@@ -326,13 +326,13 @@ def _fit_bi_rr(arrays, clicks):
 
     summary = (
         f"BI-ROSIN-RAMMLER FIT (PDF, best of 20 multistart attempts)\n"
-        f"  w (coarse mass fraction) = {w_fit:.4f} +/- {w_err:.4f}\n"
-        f"  lambda_coarse = {lambda1_fit:.5f} mm (phi={lam1_phi:.3f})  +/- {s1_err:.5f}\n"
-        f"  k_coarse     = {n1_fit:.4f}  +/- {k1_err:.4f}\n"
-        f"  lambda_fine   = {lambda2_fit:.5f} mm (phi={lam2_phi:.3f})  +/- {s2_err:.5f}\n"
-        f"  k_fine       = {n2_fit:.4f}  +/- {k2_err:.4f}\n"
+        f"  w (coarse mass fraction) = {w_fit:.4f} ± {w_err:.4f}\n"
+        f"  lambda_coarse = {lambda1_fit:.5f} mm (phi={lam1_phi:.3f})  ± {s1_err:.5f}\n"
+        f"  k_coarse      = {n1_fit:.4f}  ± {k1_err:.4f}\n"
+        f"  lambda_fine   = {lambda2_fit:.5f} mm (phi={lam2_phi:.3f})  ± {s2_err:.5f}\n"
+        f"  k_fine        = {n2_fit:.4f}  ± {k2_err:.4f}\n"
         f"  RMSE    = {rmse:.4f} wt.%\n"
-        f"  R2      = {r2:.4f}\n"
+        f"  R²      = {r2:.4f}\n"
         f"  Unit    = {unit}"
 
     )
@@ -347,8 +347,8 @@ def _fit_bi_rr(arrays, clicks):
         "y_pop1": y_pop1,
         "y_pop2": y_pop2,
         "total_label": f"Bi-Rosin-Rammler fit (R²={r2:.3f})",
-        "pop1_label": f"Coarse Pop.  $d'_c$={lambda1_fit:.3f} mm, $k_c$={n1_fit:.3f}",
-        "pop2_label": f"Fine Pop.  $d'_f$={lambda2_fit:.3f} mm, $k_f$={n2_fit:.3f}",
+        "pop1_label": f"Coarse population: $d'_c$ = {lambda1_fit:.3f} mm, $k_c$ = {n1_fit:.3f}",
+        "pop2_label": f"Fine population: $d'_f$ = {lambda2_fit:.3f} mm, $k_f$ = {n2_fit:.3f}",
         "summary_text": summary,
     }
 
@@ -358,11 +358,11 @@ def _fit_bi_rr(arrays, clicks):
 def _fit_bi_rr_cdf(arrays, clicks=None):
     """
     Independently fits the bi-Rosin-Rammler cumulative curve M(>l)/M_T
-    directly against the empirical cumulative data. Fully automatic --
+    directly against the empirical cumulative data. Fully automatic —
     no clicks needed. `clicks` is accepted (and ignored) only to keep
     the same call signature as every other MODEL_FIT_FUNCS entry.
     """
-    unit = "Cum. Mass. Frac"
+    unit = "Cumulative mass fraction"
     phi_data = arrays["phi"]
     wt_pct_norm = arrays["weight_pct"]
     phi_bin_width=arrays["phi_bin_width"]
@@ -372,7 +372,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     # the sample sits at very NEGATIVE phi (huge l) and the fine end at
     # very POSITIVE phi (tiny l). Confirmed against a reference plot:
     # M(>l)/M_T -> 1 at the coarse (low-phi) end and -> 0 at the fine
-    # (high-phi) end -- i.e. the curve DECREASES as phi increases. This
+    # (high-phi) end — i.e. the curve decreases as phi increases. This
     # is 1 minus the cumulative mass fraction from the fine end, i.e.
     # the cumulative mass fraction STRICTLY COARSER than the current
     # bin, shifted by one bin so a bin's own mass isn't counted as
@@ -403,7 +403,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     phi_25 = _phi_at_quantile(0.25)
 
     # local steepness near each crossing, from the empirical curve's
-    # own slope -- steeper => higher k. Guard against zero/negative
+    # own slope — steeper means a higher k. Guard against zero or negative
     # dphi from duplicate or unsorted points.
     def _local_slope(phi_at, window=None):
         window = window or max(phi_span * 0.05, 1e-6)
@@ -443,7 +443,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
     p0_base = [w_guess, sigma1_guess, k_guess_coarse, sigma2_guess, k_guess_fine]
 
     # Bounds scaled to the dataset's own phi range rather than a fixed
-    # mm window -- fixed bounds let sigma/k collapse onto an arbitrary
+    # mm window — fixed bounds let sigma/k collapse onto an arbitrary
     # wall far from any physically sensible value for datasets whose
     # actual size range sits elsewhere.
     sigma_lo = float(np.clip(2.0 ** (-(phi_data.max() + phi_span)), 1e-6, 1e-3))
@@ -519,11 +519,11 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
 
     summary = (
         f"BI-ROSIN-RAMMLER FIT (CUMULATIVE, automatic, best of {n_trials} attempts)\n"
-        f"  w (coarse mass fraction) = {w_fit:.4f} +/- {w_err:.4f}\n"
-        f"  sigma_coarse = {sigma1_fit:.5f} mm (phi={phi1_mode:.3f})  +/- {s1_err:.5f}\n"
-        f"  k_coarse     = {k1_fit:.4f}  +/- {k1_err:.4f}\n"
-        f"  sigma_fine   = {sigma2_fit:.5f} mm (phi={phi2_mode:.3f})  +/- {s2_err:.5f}\n"
-        f"  k_fine       = {k2_fit:.4f}  +/- {k2_err:.4f}\n"
+        f"  w (coarse mass fraction) = {w_fit:.4f} ± {w_err:.4f}\n"
+        f"  sigma_coarse = {sigma1_fit:.5f} mm (phi={phi1_mode:.3f})  ± {s1_err:.5f}\n"
+        f"  k_coarse      = {k1_fit:.4f}  ± {k1_err:.4f}\n"
+        f"  sigma_fine    = {sigma2_fit:.5f} mm (phi={phi2_mode:.3f})  ± {s2_err:.5f}\n"
+        f"  k_fine        = {k2_fit:.4f}  ± {k2_err:.4f}\n"
         f"  RMSE    = {rmse_cum_M:.4f}\n"
         f"  Unit    = {unit}"
 
@@ -545,7 +545,7 @@ def _fit_bi_rr_cdf(arrays, clicks=None):
 # Bi-power-law
 # ---------------------------------------------------------------------
 def _fit_bi_power_law(arrays, clicks):
-    unit = "Cum.No.Frac"
+    unit = "Cumulative number fraction"
     Phi = arrays["phi"]
     d_mm = arrays["size_mm"]
     massp = arrays["weight_pct"]
@@ -637,7 +637,7 @@ def _fit_bi_power_law(arrays, clicks):
     lambda_f, lambda_c, Df, Dc = p_fit
 
     lamf_err, lamc_err, Df_err, Dc_err = np.sqrt(np.diag(pcov_fit))
-    if lambda_c > lambda_f: #errors must follow the branch swap below
+    if lambda_c > lambda_f:  # Errors must follow the branch swap below.
         lamf_err, lamc_err, Df_err, Dc_err = lamc_err, lamf_err, Dc_err, Df_err
 
     lambda_c, Dc, lambda_f, Df, _ = order_size(lambda_c, Dc, lambda_f, Df, phi=True)
@@ -648,11 +648,11 @@ def _fit_bi_power_law(arrays, clicks):
 
     summary = (
         f"BI-POWER-LAW FIT (best of {n_trials} multistart attempts)\n"
-        f"  Constant Density? {len(density)==1}\n"
-        f"  lambda_f = {lambda_f:.4g} Phi  +/- {lamf_err:.3f}\n"
-        f"  lambda_c = {lambda_c:.4g} Phi  +/- {lamc_err:.3f}\n"
-        f"  Df       = {Df:.3f}  +/- {Df_err:.3f}\n"
-        f"  Dc       = {Dc:.3f}  +/- {Dc_err:.3f}\n"
+        f"  Constant density: {'Yes' if len(density) == 1 else 'No'}\n"
+        f"  lambda_f = {lambda_f:.4g} phi  ± {lamf_err:.3f}\n"
+        f"  lambda_c = {lambda_c:.4g} phi  ± {lamc_err:.3f}\n"
+        f"  Df       = {Df:.3f}  ± {Df_err:.3f}\n"
+        f"  Dc       = {Dc:.3f}  ± {Dc_err:.3f}\n"
         f"  RMSE (log10 N) = {rmse_log10N:.4f}\n"
         f"  RMSE (N) = {rmse_N:.4f}\n"
         f"  Unit     = {unit}"
@@ -667,7 +667,7 @@ def _fit_bi_power_law(arrays, clicks):
         "total_label": "Bi-power-law fit (cumulative N)",
         "summary_text": summary,
         # bi-power-law's natural axes (cumulative N vs phi, log-y) differ
-        # from the other three models' mass-density bars -- plot_tab
+        # from the other three models' mass-density bars — plot_tab
         # checks this flag to draw it on its own semilog panel.
         "is_cumulative": True,
         "cumulative_data": {"phi": Phi, "N_cum": N_cum},
@@ -713,7 +713,7 @@ class FitWorker(QThread):
         for model_key in self.model_keys:
             fit_func = MODEL_FIT_FUNCS.get(model_key)
             if fit_func is None:
-                self.model_failed.emit(model_key, f"Unknown model '{model_key}'.")
+                self.model_failed.emit(model_key, f"Unknown model: '{model_key}'.")
                 continue
             try:
                 result = fit_func(self.arrays, self.clicks)
@@ -723,7 +723,7 @@ class FitWorker(QThread):
             self.model_done.emit(model_key, result)
 
         if "cd_bi_power" in self.model_keys:
-            print("fitting constant density aswell")
+            print("Fitting with constant density.")
             self.arrays["density"]=[1.0]
             result = _fit_bi_power_law(self.arrays,self.clicks)
             self.model_done.emit("cd_bi_power",result)

@@ -46,8 +46,7 @@ class ExportTab(QWidget):
         csv_box = QGroupBox("Fit results (CSV)")
         csv_layout = QVBoxLayout(csv_box)
         csv_layout.addWidget(QLabel(
-            "Exports whatever has been saved so far via \u201cSave All Fits "
-            "to Results File\u201d on the Plot & Fit tab."
+            "Export fit results to a selected file."
         ))
         self.csv_status_label = QLabel("")
         self.csv_status_label.setStyleSheet("color: grey;")
@@ -119,8 +118,8 @@ class ExportTab(QWidget):
             self.export_csv_button.setEnabled(True)
         else:
             self.csv_status_label.setText(
-                f"No results saved yet at: {path}  "
-                "(use Save All Fits to Results File on the Plot & Fit tab first)"
+                f"No results saved yet at: {path}. "
+                "Save the fits from the Results tab first."
             )
             self.export_csv_button.setEnabled(False)
 
@@ -128,7 +127,7 @@ class ExportTab(QWidget):
         self.page_list.clear()
         specs = getattr(self.plot_tab, "_panel_specs", None) or []
         if not specs:
-            self.page_list.addItem("No plot pages yet -- load a dataset on the Home tab first.")
+            self.page_list.addItem("No plot pages yet. Load a dataset on the Home tab first.")
             self.export_selected_button.setEnabled(False)
             self.export_all_button.setEnabled(False)
             return
@@ -158,9 +157,9 @@ class ExportTab(QWidget):
             import shutil
             shutil.copyfile(self.output_csv_path, dest)
         except Exception as e:
-            QMessageBox.warning(self, "Export failed", str(e))
+            QMessageBox.warning(self, "Export Failed", str(e))
             return
-        QMessageBox.information(self, "Export complete", f"Saved to:\n{dest}")
+        QMessageBox.information(self, "Export Complete", f"Saved to:\n{dest}")
 
     def _safe_filename(self, text):
         keep = "-_.() "
@@ -170,7 +169,7 @@ class ExportTab(QWidget):
     def _on_export_selected(self):
         rows = sorted({idx.row() for idx in self.page_list.selectedIndexes()})
         if not rows:
-            QMessageBox.information(self, "Nothing selected",
+            QMessageBox.information(self, "No Pages Selected",
                                      "Select one or more pages in the list first.")
             return
         self._export_pages(rows)
@@ -186,12 +185,13 @@ class ExportTab(QWidget):
 
         out_dir = self.output_dir_edit.text().strip()
         if not out_dir:
-            QMessageBox.warning(self, "No folder", "Choose a folder to save into first.")
+            QMessageBox.warning(self, "No Folder Selected",
+                                 "Choose a folder to save into first.")
             return
         try:
             os.makedirs(out_dir, exist_ok=True)
         except Exception as e:
-            QMessageBox.warning(self, "Could not create folder", str(e))
+            QMessageBox.warning(self, "Could Not Create Folder", str(e))
             return
 
         it = getattr(self.plot_tab, "interactive_tab", None)
@@ -229,4 +229,5 @@ class ExportTab(QWidget):
             msg += "Saved:\n" + "\n".join(saved_files)
         if failed:
             msg += "\n\nFailed:\n" + "\n".join(failed)
-        QMessageBox.information(self, "Export complete", msg or "Nothing was exported.")
+        QMessageBox.information(self, "Export Complete",
+                                msg or "Nothing was exported.")
