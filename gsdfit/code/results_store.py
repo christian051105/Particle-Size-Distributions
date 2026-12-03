@@ -24,6 +24,17 @@ MODEL_PARAM_COLUMNS = {
     "bi_rr_cdf": ["rmse (Cumulative Mass Fraction)", "w", "sigma_coarse (phi)","sigma_coarse_mm", "k_coarse", "sigma_fine (phi)","sigma_fine_mm", "k_fine"],
 }
 
+# standard-error columns, listed after each model's parameters
+_SE_PARAMS = {
+    "bi_gaussian": ["mu1", "sigma1", "mu2", "sigma2", "p"],
+    "bi_lb_weibull": ["lambda1_mm", "n1", "lambda2_mm", "n2", "q"],
+    "bi_power_law": ["lambda_f", "lambda_c", "Df", "Dc"],
+    "bi_rr_pdf": ["w", "sigma_coarse_mm", "k_coarse", "sigma_fine_mm", "k_fine"],
+    "bi_rr_cdf": ["w", "sigma_coarse_mm", "k_coarse", "sigma_fine_mm", "k_fine"],
+}
+for _model, _names in _SE_PARAMS.items():
+    MODEL_PARAM_COLUMNS[_model] += [f"{_name}_se" for _name in _names]
+
 MODEL_LABELS = {
     "bi_gaussian": "BI-GAUSSIAN",
     "bi_lb_weibull": "BI-LENGTH BIASED WEIBULL",
@@ -113,7 +124,7 @@ def save_fit_result(dataset, model, parameters, path=RESULTS_PATH):
         save elsewhere -- each distinct path is its own independent
         results table.
     parameters: dict, required
-        Dict containing required parameter names and values for output reporting. 
+        Dict containing required parameter names and values for output reporting.
     """
     blocks = _read_all_blocks(path)
 
