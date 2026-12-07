@@ -449,7 +449,8 @@ class SettingsTab(QWidget):
         mapping = {"size": size_col, "size_type": self._current_size_type(), "weight": weight_col,"density":density_col}
 
         try:
-            arrays = build_arrays(self.raw_df, mapping) #phi is bin centers in phi
+            arrays = build_arrays(self.raw_df, mapping,
+                      phi_bin_width=self.bin_width_spin.value())  # phi is bin centres
         except ValueError as e:
             QMessageBox.warning(self, "Could Not Build Data", str(e))
             return
