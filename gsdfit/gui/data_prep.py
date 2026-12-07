@@ -81,6 +81,7 @@ def build_arrays(df, mapping, conventions=None, phi_bin_width=None):
         weight_col = mapping["weight"]
         w_raw = pd.to_numeric(df[weight_col], errors="coerce").to_numpy(dtype=float) #input wt column
         w_raw = np.nan_to_num(w_raw, nan=0.0)
+        w_raw = np.where(np.isfinite(phi_edge), w_raw, 0.0)  # drop unsized rows first
         total = w_raw.sum()
         if total <= 0:
             raise ValueError(
