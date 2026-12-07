@@ -90,9 +90,6 @@ def bi_rr_density(phi, w, sigma1, k1, sigma2, k2, amp):
 
 
 
-# ---------------------------------------------------------------------
-# Entropy of information
-# ---------------------------------------------------------------------
 
 # ---------------------------------------------------------------------
 # Entropy of information
@@ -108,9 +105,12 @@ def entropy_of_info(mass_frac, bin_width=1.0):
         i.e. no correction, for backward compatibility.
     """
     mass_frac = np.asarray(mass_frac, dtype=float)
-    n_bins_total = len(mass_frac)
-    p = mass_frac[mass_frac > 0]
+    # K runs from the first to the last non-zero class (input sorted by phi),
+    # so empty rows padding the file do not count
+    nonzero = np.flatnonzero(mass_frac > 0)
+    n_classes = nonzero[-1] - nonzero[0] + 1
+    p = mass_frac[nonzero]
     entropy = -np.sum(p * np.log2(p))
-    entropy_norm = entropy / np.log2(n_bins_total)
+    entropy_norm = entropy / np.log2(n_classes) if n_classes > 1 else 0.0
     entropy = entropy + np.log2(bin_width)
     return entropy, entropy_norm
